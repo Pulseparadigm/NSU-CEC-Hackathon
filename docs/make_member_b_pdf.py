@@ -124,7 +124,7 @@ s += [P("Numbers to compute per DMA", H2),
         "evidence = lines with real numbers; confidence = lowered when many reports are unclear or the DMA mapping was weak. "
         "Reports with no DMA are counted separately, never dropped.", B)]
 s += [box("<b>Acceptance check (scenario B):</b> DHN-003 shows burst = yes, ONE supply issue, a high echo ratio, mostly social reports, "
-          "RPT-B-0006 kept as unclear, and a modest score because the DMA metrics are flat. "
+          "RPT-B-0006 kept as unclear, and a modest Role 3 score (the fusion step lowers hydraulic confidence further because the DMA metrics are flat). "
           "Also test: duplicate_of across two DMAs is not merged, two reports 400 m+ apart split into two issues, "
           "a DMA-level-only location carries the 'number of leaks unknown' note.", AMBER)]
 

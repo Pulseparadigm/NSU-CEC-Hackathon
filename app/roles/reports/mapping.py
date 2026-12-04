@@ -64,21 +64,47 @@ class Gazetteer:
         self.centroids: dict[str, tuple[float, float]] = {}
         for r in _read_csv(master_csv):
             self.centroids[r["dma_id"]] = (float(r["centroid_lat"]), float(r["centroid_lon"]))
-        self.entries: list[tuple[str, str, str]] = []   # (dma_id, compact alias, raw alias)
-        seen = set()
-        for r in _read_csv(gazetteer_csv):
-            names = [r["landmark"]] + [a for a in r["aliases"].split("|") if a.strip()]
-            for raw in names:
-                compact = "".join(tokens(raw))
-                if compact and (r["dma_id"], compact) not in seen:
-                    seen.add((r["dma_id"], compact))
-                    self.entries.append((r["dma_id"], compact, raw.strip()))
+        self._index_aliases(_read_csv(gazetteer_csv))
         self.polygons = {}
         if boundaries_geojson and Path(boundaries_geojson).exists():
             from shapely.geometry import shape
             data = json.loads(Path(boundaries_geojson).read_text(encoding="utf-8"))
             for ft in data["features"]:
                 self.polygons[ft["properties"]["dma_id"]] = shape(ft["geometry"])
+
+    def _index_aliases(self, gazetteer_rows) -> None:
+        """Build the alias index from rows with landmark / aliases / dma_id."""
+        self.entries: list[tuple[str, str, str]] = []   # (dma_id, compact alias, raw alias)
+        seen = set()
+        for r in gazetteer_rows:
+            names = [r["landmark"]] + [a for a in r["aliases"].split("|") if a.strip()]
+            for raw in names:
+                compact = "".join(tokens(raw))
+                if compact and (r["dma_id"], compact) not in seen:
+                    seen.add((r["dma_id"], compact))
+                    self.entries.append((r["dma_id"], compact, raw.strip()))
+
+    @classmethod
+    def from_connection(cls, conn) -> "Gazetteer":
+        """Build from the SQLite database (dma_master, landmark_gazetteer, boundary polygons)."""
+        self = cls.__new__(cls)
+        self.centroids = {}
+        self.polygons = {}
+        from shapely.geometry import shape
+        for r in conn.execute("SELECT dma_id, centroid_lat, centroid_lon, boundary_geojson FROM dma_master"):
+            self.centroids[r["dma_id"]] = (float(r["centroid_lat"]), float(r["centroid_lon"]))
+            if r["boundary_geojson"]:
+                self.polygons[r["dma_id"]] = shape(json.loads(r["boundary_geojson"]))
+        self._index_aliases([dict(r) for r in conn.execute("SELECT landmark, aliases, dma_id FROM landmark_gazetteer")])
+        return self
+
+    def place_tokens(self, dma_id: str) -> set[str]:
+        """Tokens that only name the place (used to compare the complaint wording, not the location)."""
+        out: set[str] = set()
+        for dma, alias, raw in self.entries:
+            if dma == dma_id:
+                out.update(tokens(raw))
+        return out
 
     # ------------------------------------------------------------ text matching
     def _exact(self, toks: list[str]) -> set[str]:
