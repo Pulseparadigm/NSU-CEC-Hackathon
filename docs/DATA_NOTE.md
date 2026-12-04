@@ -40,7 +40,7 @@ The pack has 4 days for 3 DMAs and 1 day for the other 5. That is too short to c
 ## 2b. Citizen-report history (generated)
 - `app/ingest/report_history.py` (`report_history_v1`) writes about 600 synthetic background reports (2025-11-04 to 11-27) into the table `report_history`. They are **not** put in the live `reports` table, so old background reports never reach the queue or the 24-hour "current reports" window.
 - **Rate:** reports per day follow a Poisson distribution, 3 × population / 40 000 (about 1 every 8 hours for an average DMA), with more reports in the local morning and evening.
-- **Mix:** low pressure 45 %, no water 25 %, vague 15 %, waterlogging 10 %, other 5 %. Bangla, Banglish and English are all included; 60 % of reports have coordinates near the DMA.
+- **Mix:** low pressure 45 %, no water 25 %, vague 15 %, waterlogging 10 %, other 5 %. Bangla (label `bn`), Banglish (label `mixed`) and English (label `en`) are all included, and every label matches Member B's language detector. (The Data_Pack itself has 3 doubtful labels: RPT-1003 is all Bangla script but labelled `mixed`; RPT-1010 and RPT-1020 are Banglish labelled `en`. They are kept as given and B's check flags them.) 60 % of reports have coordinates near the DMA.
 - **Injected clusters** (labels in `validation_labels`):
   - MOT-012, 10–11 Nov: 9 complaints during its generated leak (a corroborated cluster);
   - UTT-011, 20 Nov: 7 social posts in 25 minutes, mostly copies, with flat metrics (a viral false alarm).

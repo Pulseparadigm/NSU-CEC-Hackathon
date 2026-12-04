@@ -55,7 +55,8 @@ EXPECTED: dict[str, dict[str, Any]] = {
     "normal": {"patterns": {"normal", "watch"}, "field_crew": False, "review_required": None, "max_confidence": None},
 }
 
-FLOOD_TEXTS = [("{bn} এ পানি নেই", "bn"), ("{en} e pani nai", "en"), ("No water at {en}", "en"),
+FLOOD_TEXTS = [("{bn} এ পানি নেই", "bn"), ("{en} e pani nai", "mixed"),  # Banglish -> "mixed"
+               ("No water at {en}", "en"),
                ("{bn} এ চাপ একদম কম", "bn"), ("help {en} water", "en")]
 
 
