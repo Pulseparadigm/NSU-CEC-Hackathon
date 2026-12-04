@@ -26,11 +26,12 @@ from pathlib import Path
 
 import numpy as np
 
-from .loader import IngestResult, ingest_rows
+from app.contracts import IngestReport
+
+from .loader import ingest_rows
 from .validate import parse_ts
 
 GENERATOR_VERSION = "history_v1"
-SOURCE_FILE = f"generated/{GENERATOR_VERSION}"
 HISTORY_DAYS = 28
 WEEKDAY_FACTOR = {4: 0.97, 5: 0.985}  # Friday, Saturday
 
@@ -115,9 +116,11 @@ def build_history(conn, days: int = HISTORY_DAYS) -> list[dict]:
     return rows
 
 
-def generate_history(conn, days: int = HISTORY_DAYS) -> IngestResult:
+def generate_history(conn, days: int = HISTORY_DAYS) -> IngestReport:
     """Build the history and insert it (validated like any other input) as source='generated'."""
-    return ingest_rows(conn, "dma_metrics", build_history(conn, days), source="generated", source_file=SOURCE_FILE)
+    report = ingest_rows(conn, "dma_metrics", build_history(conn, days), source="generated")
+    report.notes.append(f"{GENERATOR_VERSION}: {days}-day synthetic baseline per DMA, labelled source=generated")
+    return report
 
 
 def export_csv(rows: list[dict], path: str | Path) -> Path:

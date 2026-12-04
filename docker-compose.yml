@@ -1,0 +1,73 @@
+# One command, any OS:   docker compose up --build
+#   UI + API        http://localhost:8000
+#   Prometheus      http://localhost:9090
+# Optional:
+#   docker compose --profile grafana up --build     -> Grafana on http://localhost:3000
+#   docker compose --profile loadtest run --rm loadtest   -> headless Locust run, CSV in docs/loadtest/
+name: nrw-command
+
+services:
+  api:
+    build: .
+    image: nrw-command:latest
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AUTOLOAD_BASELINE: ${AUTOLOAD_BASELINE:-1}
+    volumes:
+      - ./Data_Pack:/app/Data_Pack:ro
+      - nrw-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"]
+      interval: 15s
+      timeout: 3s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: ["grafana"]
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+
+  loadtest:
+    image: locustio/locust:2.37.0
+    profiles: ["loadtest"]
+    working_dir: /mnt
+    volumes:
+      - ./loadtest:/mnt/loadtest:ro
+      - ./docs/loadtest:/mnt/out
+    command: >
+      -f /mnt/loadtest/locustfile.py --host http://api:8000 --headless
+      -u ${LT_USERS:-50} -r ${LT_SPAWN:-10} -t ${LT_TIME:-60s}
+      --csv /mnt/out/compose --only-summary
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  nrw-data:

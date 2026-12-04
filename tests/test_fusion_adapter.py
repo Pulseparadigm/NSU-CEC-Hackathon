@@ -90,7 +90,7 @@ def to_api_layout(a: sqlite3.Connection) -> sqlite3.Connection:
     copy("dma_master", "dma_master", ["dma_id", "name", "zone_code", "centroid_lat", "centroid_lon", "population_est",
                                        "pipe_km_est", "parent_dma_id"])
     _insert(c, "dma_boundaries", ["dma_id", "geojson"],
-            [(r[0], r[1]) for r in a.execute("SELECT dma_id, boundary_geojson FROM dma_master WHERE boundary_geojson IS NOT NULL")])
+            [(r[0], r[1]) for r in a.execute("SELECT dma_id, geojson FROM dma_boundaries")])
     copy("dma_metrics", "dma_metrics", ["dma_id", "ts", "metered_consumption_kl", "night_flow_kl_h", "inflow_kl",
                                          "data_quality_flags", "source", "observed_at"])
     copy("citizen_reports", "reports", ["report_id", "ts", "channel", "text", "language", "landmark", "dma_id_hint",
@@ -100,13 +100,13 @@ def to_api_layout(a: sqlite3.Connection) -> sqlite3.Connection:
     copy("pressure_events", "pressure_events", ["event_id", "dma_id", "ts_start", "ts_end", "severity", "pressure_kpa",
                                                  "sensor_id", "feed_status"])
     copy("sensor_status", "sensor_status", ["sensor_id", "dma_id", "feed_status", "last_live_at", "updated_as_of"],
-         ["sensor_id", "dma_id", "feed_status", "last_live_at", "as_of"])
+         ["sensor_id", "dma_id", "feed_status", "last_live_at", "updated_as_of"])
     copy("critical_sites", "critical_sites", ["site_id", "name", "site_type", "dma_id", "lat", "lon"])
     copy("crews", "crews", ["crew_id", "crew_name", "crew_type", "assignee_role", "shift", "shift_start", "shift_end",
                             "status", "base_zone_code", "max_jobs_per_shift"])
     copy("landmark_gazetteer", "landmarks", ["landmark_id", "landmark", "aliases", "dma_id", "lat", "lon"])
     for key in ("as_of", "global_ingest_status"):          # the API does not store baseline_as_of
-        v = a.execute("SELECT value FROM data_clock WHERE key = ?", (key,)).fetchone()
+        v = a.execute("SELECT value FROM app_state WHERE key = ?", (key,)).fetchone()
         if v:
             c.execute("INSERT INTO app_state(key, value) VALUES (?, ?)", (key, v[0]))
     c.commit()
@@ -158,7 +158,8 @@ def test_ground_truth_tags_in_the_api_database_are_never_used():
     c2.commit()
     assert [(i["dma_id"], i["priority_score"]) for i in build_queue(c2)] == base
     dst, _ = adapter.canonical(c2)
-    assert all("ground_truth" not in col["name"] for t in ("dma_metrics",) for col in dst.execute(f"PRAGMA table_info({t})"))
+    # the shared layout has a ground_truth_tag column; the copy never fills it
+    assert dst.execute("SELECT COUNT(*) FROM dma_metrics WHERE ground_truth_tag IS NOT NULL").fetchone()[0] == 0
 
 
 # ---------------------------------------------------------------- contract

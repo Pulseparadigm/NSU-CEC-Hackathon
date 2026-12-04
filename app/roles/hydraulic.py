@@ -7,7 +7,7 @@ Per DMA, at the data clock:
     latest pressure event; `unknown` when the DMA has no pressure sensor in the data
   - open work orders: type, age (opened_at -> clock), SLA hours left (snapshot value
     minus the data time elapsed since the baseline load)
-Output: {dma_id, role, score, evidence[], freshness, confidence, as_of} + `details`.
+Entry points: assess_dma(...) -> rich dict with `details`; score(conn, dma_id, as_of) -> RoleOutput.
 
 `illegal_connection_review` work orders are a review category only, never a finding.
 """
@@ -16,9 +16,10 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
-from app.ingest.db import get_state
+from app.contracts import RoleOutput
+from app.db import get_state
 from app.ingest.validate import parse_ts
-from app.roles.temporal import data_clock
+from app.roles.temporal import data_clock, to_role_output
 
 ROLE = "hydraulic"
 VERSION = "hydraulic_v1"
@@ -34,7 +35,8 @@ def _hours(a: str, b: str) -> float:
 
 
 def _sensor_freshness(conn, dma_id: str, as_of: str) -> dict[str, Any]:
-    rows = conn.execute("SELECT * FROM sensor_status WHERE dma_id = ? AND as_of <= ?", (dma_id, as_of)).fetchall()
+    rows = conn.execute("SELECT * FROM sensor_status WHERE dma_id = ? AND (updated_as_of IS NULL OR updated_as_of <= ?)",
+                        (dma_id, as_of)).fetchall()
     if rows:
         worst = max(rows, key=lambda r: ["live", "stale", "offline"].index(r["feed_status"]))
         return {"status": worst["feed_status"], "sensor_id": worst["sensor_id"], "last_live_at": worst["last_live_at"],
@@ -130,3 +132,8 @@ def run(conn: sqlite3.Connection, as_of: str | None = None) -> list[dict[str, An
     as_of = as_of or data_clock(conn)
     dmas = [r[0] for r in conn.execute("SELECT dma_id FROM dma_master ORDER BY dma_id")]
     return sorted((assess_dma(conn, d, as_of) for d in dmas), key=lambda o: -o["score"])
+
+
+def score(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) -> RoleOutput:
+    """Contract entry point for fusion: Role 2 output for one DMA."""
+    return to_role_output(assess_dma(conn, dma_id, as_of))

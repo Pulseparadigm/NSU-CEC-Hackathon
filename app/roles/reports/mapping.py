@@ -91,7 +91,8 @@ class Gazetteer:
         self.centroids = {}
         self.polygons = {}
         from shapely.geometry import shape
-        for r in conn.execute("SELECT dma_id, centroid_lat, centroid_lon, boundary_geojson FROM dma_master"):
+        for r in conn.execute("SELECT m.dma_id, m.centroid_lat, m.centroid_lon, b.geojson AS boundary_geojson "
+                              "FROM dma_master m LEFT JOIN dma_boundaries b ON b.dma_id = m.dma_id"):
             self.centroids[r["dma_id"]] = (float(r["centroid_lat"]), float(r["centroid_lon"]))
             if r["boundary_geojson"]:
                 self.polygons[r["dma_id"]] = shape(json.loads(r["boundary_geojson"]))

@@ -120,13 +120,17 @@ def canonical(conn: sqlite3.Connection, as_of: str | None = None) -> tuple[sqlit
     t = _tables(conn)
     if {"citizen_reports", "data_clock"} <= t:
         return conn, False
+    if {"citizen_reports", "app_state"} <= t:
+        # One shared layout (Member A's app.ingest writes the API tables and adds its views):
+        # the roles read this database directly, nothing to copy.
+        return conn, False
     if not {"reports", "app_state", "dma_master"} <= t:
         raise ValueError("unknown database layout: expected ingest tables or API tables")
     from app.ingest.db import connect as ingest_connect, set_state
     dst = ingest_connect(":memory:")
-    pairs = [("dma_master", "dma_master"), ("dma_metrics", "dma_metrics"), ("reports", "citizen_reports"),
-             ("work_orders", "work_orders"), ("pressure_events", "pressure_events"),
-             ("critical_sites", "critical_sites"), ("crews", "crews"), ("landmarks", "landmark_gazetteer")]
+    # The ingest layout is now the API layout (+ Member A's views), so tables copy under the same names.
+    pairs = [(n, n) for n in ("dma_master", "dma_metrics", "reports", "work_orders", "pressure_events",
+                              "critical_sites", "crews", "landmarks")]
     for s, d in pairs:
         if s in t:
             _copy_table(conn, dst, s, d, skip=("ground_truth_tag",))
@@ -136,7 +140,7 @@ def canonical(conn: sqlite3.Connection, as_of: str | None = None) -> tuple[sqlit
         for r in conn.execute("SELECT dma_id, geojson FROM dma_boundaries"):
             g = _geometry(r["geojson"])
             if g:
-                dst.execute("UPDATE dma_master SET boundary_geojson = ? WHERE dma_id = ?", (g, r["dma_id"]))
+                dst.execute("INSERT OR REPLACE INTO dma_boundaries (dma_id, geojson) VALUES (?, ?)", (r["dma_id"], g))
     clock = as_of or _state(conn, "as_of") or _baseline_clock(conn)
     if clock:
         set_state(dst, "as_of", clock)

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NRW Command - Leak Prioritization</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">&#9673;</span>
+    <div>
+      <div class="title">NRW Command</div>
+      <div class="subtitle">Water loss &amp; leak prioritization - decision support only, no auto-dispatch</div>
+    </div>
+  </div>
+  <div class="clock" title="Data clock: all freshness is judged against this time, not the wall clock">
+    <span class="muted">Data as-of</span> <strong id="asOf">-</strong>
+    <span class="muted" id="asOfLocal"></span>
+  </div>
+  <div class="meta">
+    <span id="rankerBadge" class="pill">-</span>
+    <span id="versionBadge" class="pill muted-pill">-</span>
+    <label class="actor">Acting as
+      <select id="actor">
+        <option>Coordinator C-01</option>
+        <option>Night crew lead CL-N1</option>
+        <option>NRW analyst A-02</option>
+      </select>
+    </label>
+  </div>
+</header>
+
+<div id="banner" class="banner hidden" role="alert"></div>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="queue">Queue &amp; map</button>
+  <button class="tab" data-tab="cases">Cases</button>
+  <button class="tab" data-tab="audit">Audit</button>
+  <button class="tab" data-tab="data">Data &amp; ingest</button>
+  <button class="tab" data-tab="ops">Demo &amp; resilience</button>
+  <span class="spacer"></span>
+  <div class="quick">
+    <span class="muted">Replay</span>
+    <button class="btn small" data-replay="A" title="Billing spike">A</button>
+    <button class="btn small" data-replay="B" title="Report flood">B</button>
+    <button class="btn small" data-replay="C" title="Stale pressure">C</button>
+    <button class="btn small" data-replay="D" title="Heat + leak">D</button>
+    <button class="btn small" data-replay="E" title="Case closure">E</button>
+    <button class="btn small ghost" id="resetBtn" title="Wipe DB and reload the Data_Pack baseline">Reset</button>
+  </div>
+</nav>
+
+<main>
+  <!-- QUEUE -->
+  <section id="tab-queue" class="tab-panel active">
+    <div class="queue-layout">
+      <aside class="panel queue-panel">
+        <div class="panel-head">
+          <h2>Ranked investigation queue</h2>
+          <span class="muted small" id="queueCount"></span>
+        </div>
+        <ol id="queue" class="queue-list"></ol>
+      </aside>
+
+      <section class="panel detail-panel" id="detail">
+        <div class="empty">Select a DMA in the queue or on the map.</div>
+      </section>
+
+      <aside class="side-col">
+        <div class="panel map-panel">
+          <div class="panel-head"><h2>DMA map</h2><span class="muted small">size = priority, ring = feed state</span></div>
+          <svg id="map" viewBox="0 0 360 300" role="img" aria-label="Map of DMAs"></svg>
+          <div class="legend small">
+            <span><i class="dot" style="background:var(--seq-650)"></i>low priority</span>
+            <span><i class="dot" style="background:var(--seq-300)"></i>high priority</span>
+            <span><i class="ring stale"></i>stale</span>
+            <span><i class="ring offline"></i>offline</span>
+            <span><i class="sq"></i>critical site</span>
+          </div>
+        </div>
+        <div class="panel case-panel" id="casePanel">
+          <div class="empty">Case actions appear for the selected DMA.</div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- CASES -->
+  <section id="tab-cases" class="tab-panel">
+    <div class="panel">
+      <div class="panel-head"><h2>Cases</h2><span class="muted small">every case has an owner, a status and an audit trail</span></div>
+      <table class="table" id="casesTable"></table>
+    </div>
+  </section>
+
+  <!-- AUDIT -->
+  <section id="tab-audit" class="tab-panel">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Audit trail</h2>
+        <div>
+          <select id="auditFilter">
+            <option value="">all entities</option>
+            <option value="case">cases</option>
+            <option value="work_order">work orders</option>
+            <option value="scenario">scenario replays</option>
+          </select>
+          <a class="btn small" id="auditExport" href="/audit?format=csv" download>Export CSV</a>
+        </div>
+      </div>
+      <table class="table" id="auditTable"></table>
+    </div>
+  </section>
+
+  <!-- DATA -->
+  <section id="tab-data" class="tab-panel">
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-head"><h2>Rejected ingest rows</h2><span class="muted small">schema-validated; every reject logged with its reason</span></div>
+        <table class="table" id="rejectsTable"></table>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Ingest a CSV</h2></div>
+        <form id="uploadForm" class="form">
+          <label>Source type
+            <select name="kind">
+              <option>dma_metrics</option><option>citizen_reports</option><option>work_orders</option>
+              <option>pressure_events</option><option>critical_sites</option><option>crews</option>
+            </select>
+          </label>
+          <label>CSV file (UTF-8, Data_Pack columns) <input type="file" name="file" accept=".csv" required></label>
+          <button class="btn" type="submit">Validate &amp; ingest</button>
+          <pre id="uploadResult" class="mono small"></pre>
+        </form>
+        <div class="panel-head"><h2>Reports needing human review</h2></div>
+        <p class="muted small">Text that does not map to exactly one DMA is flagged, never guessed.</p>
+        <table class="table" id="reviewTable"></table>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Work orders</h2></div>
+        <table class="table" id="woTable"></table>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Crews</h2></div>
+        <table class="table" id="crewTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- OPS -->
+  <section id="tab-ops" class="tab-panel">
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-head"><h2>Scenario replay</h2></div>
+        <div id="scenarioList"></div>
+        <pre id="replayResult" class="mono small"></pre>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Resilience switches</h2><span class="muted small">for the live demo</span></div>
+        <div class="form">
+          <fieldset>
+            <legend>Intelligence roles (switch off to simulate a role outage)</legend>
+            <div id="roleToggles" class="toggles"></div>
+          </fieldset>
+          <label class="check"><input type="checkbox" id="fusionDown"> Fusion / model service unavailable -> fallback ranker + manual review</label>
+          <label class="check"><input type="checkbox" id="dbReadonly"> Database issue -> cached read-only snapshot, actions disabled</label>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Health</h2>
+          <span><a href="/metrics" target="_blank">/metrics</a> &middot; <a href="/docs" target="_blank">API docs</a> &middot; <a href="http://localhost:9090" target="_blank">Prometheus</a></span>
+        </div>
+        <pre id="healthOut" class="mono small"></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="tooltip" class="tooltip hidden" role="tooltip"></div>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>

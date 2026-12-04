@@ -39,7 +39,7 @@ def run_selftest(conn: sqlite3.Connection) -> dict[str, Any]:
     from app.roles import temporal
 
     rows, labels = holdout_rows(conn)
-    ingest_rows(conn, "dma_metrics", rows, source=SOURCE, source_file="samples/holdout_injection.csv")
+    ingest_rows(conn, "dma_metrics", rows, source=SOURCE)
     as_of = max(r["ts"] for r in rows)
     results = []
     for dma_id, expected in labels.items():
