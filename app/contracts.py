@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 # Confirmed by the user: the only allowed outcomes when a case is resolved. They are the labels a utility
 # would later use to check and re-fit the rules (see GET /outcomes). Free text is rejected.
 CASE_OUTCOMES = ("leak_confirmed", "no_leak_found", "billing_error", "false_alarm")
-POLICY_VERSION = "fusion-policy-0.1"
+POLICY_VERSION = "fusion_v1"
 MODEL_VERSION = "roles-0.1"
 
 RoleName = Literal["temporal", "hydraulic", "reports", "impact"]
