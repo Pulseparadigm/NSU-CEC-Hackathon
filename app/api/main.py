@@ -18,7 +18,9 @@ from pydantic import BaseModel
 
 from app import APP_VERSION
 from app.api import pipeline
-from app.api.fallback_ingest import KINDS, SCENARIOS
+from app.ingest.loader import PRIMARY_KEYS as KINDS
+from app.ingest.scenarios import SCENARIOS
+from app.ingest.db import ensure_schema
 from app.api.observability import (CASE_TRANSITIONS, DB_READONLY, HTTP_LATENCY, HTTP_REQUESTS, ROLES_DOWN,
                                    SCENARIO_REPLAYS, setup_logging)
 from app.api.resilience import STATE
@@ -28,7 +30,7 @@ from app.cases.audit import audit_csv, list_audit
 from app.config import PROJECT_ROOT, Settings, get_settings
 from app.contracts import (MODEL_VERSION, POLICY_VERSION, ROLE_NAMES, CaseCreate, CaseTransition, IngestReport,
                            QueueResponse)
-from app.db import connect, get_as_of, get_state, init_schema, reset_all
+from app.db import connect, get_as_of, get_state, reset_all
 
 log = logging.getLogger("api")
 UI_DIR = PROJECT_ROOT / "app" / "ui"
@@ -65,7 +67,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     def bootstrap(reset: bool = False) -> list[IngestReport]:
         conn = open_conn()
         try:
-            init_schema(conn)
+            ensure_schema(conn)
             if reset:
                 reset_all(conn)
             reports: list[IngestReport] = []
@@ -80,10 +82,18 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         conn = open_conn()
-        init_schema(conn)
+        ensure_schema(conn)
         conn.close()
         if settings.autoload_baseline:
             bootstrap(reset=False)
+        _conn = open_conn()
+        try:
+            if _conn.execute("SELECT COUNT(*) FROM dma_master").fetchone()[0] and \
+                    not _conn.execute("SELECT COUNT(*) FROM dma_metrics WHERE source='generated'").fetchone()[0]:
+                log.warning("history_missing", extra={"event": "history_missing",
+                            "hint": "database has no generated 28-day history; run Reset (POST /admin/reset)"})
+        finally:
+            _conn.close()
         log.info("startup", extra={"event": "startup", "version": APP_VERSION, "data_dir": settings.data_dir.name,
                                    "components": pipeline.components()})
         yield
@@ -158,6 +168,11 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 checks["baseline_loaded"] = n > 0
                 checks["dma_count"] = n
                 checks["as_of"] = get_as_of(conn)
+                gen = conn.execute("SELECT COUNT(*) FROM dma_metrics WHERE source='generated'").fetchone()[0]
+                checks["history_rows_generated"] = gen
+                if n > 0 and gen == 0:
+                    checks["warning"] = ("no 28-day history in this database (created before the history generator): "
+                                         "baselines are too short. Use Reset (POST /admin/reset or `python run.py --reset`).")
                 checks["global_ingest_status"] = get_state(conn, "global_ingest_status", "unknown")
             finally:
                 conn.close()
@@ -330,7 +345,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     def list_scenarios(conn: sqlite3.Connection = Depends(get_conn)):
         replayed = {r["entity_id"]: r["ts"] for r in conn.execute(
             "SELECT entity_id, MAX(ts) AS ts FROM audit_log WHERE entity_type='scenario' GROUP BY entity_id")}
-        return [{"id": k, "folder": v, "description": SCENARIO_INFO[k], "replayed_at": replayed.get(k)}
+        return [{"id": k, "folder": v["folder"], "description": SCENARIO_INFO[k], "replayed_at": replayed.get(k)}
                 for k, v in SCENARIOS.items()]
 
     @app.post("/scenarios/{scenario_id}/replay", tags=["scenarios"], dependencies=[Depends(writable)])

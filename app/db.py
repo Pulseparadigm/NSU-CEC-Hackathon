@@ -19,7 +19,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS dma_master (
   dma_id TEXT PRIMARY KEY, name TEXT NOT NULL, zone_code TEXT NOT NULL,
   centroid_lat REAL NOT NULL, centroid_lon REAL NOT NULL,
-  population_est INTEGER, pipe_km_est REAL, parent_dma_id TEXT
+  population_est INTEGER, pipe_km_est REAL, parent_dma_id TEXT,
+  boundary_geojson TEXT              -- geometry JSON, kept in sync with dma_boundaries by triggers (Member B reads this)
 );
 CREATE TABLE IF NOT EXISTS dma_boundaries (
   dma_id TEXT PRIMARY KEY, geojson TEXT NOT NULL
@@ -86,6 +87,9 @@ CREATE TABLE IF NOT EXISTS rank_snapshot (
 CREATE TABLE IF NOT EXISTS app_state (
   key TEXT PRIMARY KEY, value TEXT
 );
+-- Read-only alias: Member B's fusion adapter recognises the shared layout by this name and then
+-- uses the connection as-is (no copy). Writers must use app_state / get_state / set_state.
+CREATE VIEW IF NOT EXISTS data_clock AS SELECT key, value FROM app_state;
 """
 
 DATA_TABLES = (
@@ -105,8 +109,28 @@ def connect(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+BOUNDARY_TRIGGERS = """
+CREATE TRIGGER IF NOT EXISTS trg_boundary_ins AFTER INSERT ON dma_boundaries
+BEGIN UPDATE dma_master SET boundary_geojson = NEW.geojson WHERE dma_id = NEW.dma_id; END;
+CREATE TRIGGER IF NOT EXISTS trg_boundary_upd AFTER UPDATE OF geojson ON dma_boundaries
+BEGIN UPDATE dma_master SET boundary_geojson = NEW.geojson WHERE dma_id = NEW.dma_id; END;
+CREATE TRIGGER IF NOT EXISTS trg_boundary_del AFTER DELETE ON dma_boundaries
+BEGIN UPDATE dma_master SET boundary_geojson = NULL WHERE dma_id = OLD.dma_id; END;
+CREATE TRIGGER IF NOT EXISTS trg_master_ins AFTER INSERT ON dma_master
+BEGIN UPDATE dma_master SET boundary_geojson = (SELECT geojson FROM dma_boundaries WHERE dma_id = NEW.dma_id)
+      WHERE dma_id = NEW.dma_id; END;
+"""
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    # migrate databases created before boundary_geojson existed (e.g. an old Docker volume)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(dma_master)")}
+    if "boundary_geojson" not in cols:
+        conn.execute("ALTER TABLE dma_master ADD COLUMN boundary_geojson TEXT")
+        conn.execute("UPDATE dma_master SET boundary_geojson = "
+                     "(SELECT geojson FROM dma_boundaries b WHERE b.dma_id = dma_master.dma_id)")
+    conn.executescript(BOUNDARY_TRIGGERS)
     conn.commit()
 
 

@@ -11,11 +11,6 @@ from typing import Any, Literal, Optional
 from app.fusion import adapter, build_queue
 from app.ingest import connect, rebuild
 
-try:                                             # after the API branch is merged
-    from app.db import SCHEMA as C_SCHEMA        # type: ignore
-except Exception:                                # before: tested copy of its schema
-    from c_schema_copy import C_SCHEMA
-
 try:
     from app.contracts import QueueItem as ContractItem   # type: ignore
 except Exception:                                # same fields as app/contracts.py on the API branch
@@ -72,53 +67,12 @@ PATTERNS = {"suspected_physical_loss", "billing_artifact", "report_cluster_unver
 GUL, DHN, MDP7, JTR = "DMA-GUL-014", "DMA-DHN-003", "DMA-MDP-007", "DMA-JTR-002"
 
 
-# ---------------------------------------------------------------- build the same data in the API's layout
-def _insert(dst, table, cols, rows):
-    dst.executemany(f"INSERT INTO {table} ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", rows)
-
-
-def to_api_layout(a: sqlite3.Connection) -> sqlite3.Connection:
-    c = sqlite3.connect(":memory:")
-    c.row_factory = sqlite3.Row
-    c.executescript(C_SCHEMA)
-
-    def copy(src, dst, cols, src_cols=None, extra=None):
-        sc = src_cols or cols
-        rows = [tuple(r[x] for x in sc) for r in a.execute(f"SELECT * FROM {src}")]
-        _insert(c, dst, cols, rows)
-
-    copy("dma_master", "dma_master", ["dma_id", "name", "zone_code", "centroid_lat", "centroid_lon", "population_est",
-                                       "pipe_km_est", "parent_dma_id"])
-    _insert(c, "dma_boundaries", ["dma_id", "geojson"],
-            [(r[0], r[1]) for r in a.execute("SELECT dma_id, boundary_geojson FROM dma_master WHERE boundary_geojson IS NOT NULL")])
-    copy("dma_metrics", "dma_metrics", ["dma_id", "ts", "metered_consumption_kl", "night_flow_kl_h", "inflow_kl",
-                                         "data_quality_flags", "source", "observed_at"])
-    copy("citizen_reports", "reports", ["report_id", "ts", "channel", "text", "language", "landmark", "dma_id_hint",
-                                         "lat", "lon", "duplicate_of", "source"])
-    copy("work_orders", "work_orders", ["wo_id", "dma_id", "opened_at", "type", "status", "priority_hint",
-                                         "sla_hours_remaining", "assignee_role", "closed_at", "resolution_code", "notes"])
-    copy("pressure_events", "pressure_events", ["event_id", "dma_id", "ts_start", "ts_end", "severity", "pressure_kpa",
-                                                 "sensor_id", "feed_status"])
-    copy("sensor_status", "sensor_status", ["sensor_id", "dma_id", "feed_status", "last_live_at", "updated_as_of"],
-         ["sensor_id", "dma_id", "feed_status", "last_live_at", "as_of"])
-    copy("critical_sites", "critical_sites", ["site_id", "name", "site_type", "dma_id", "lat", "lon"])
-    copy("crews", "crews", ["crew_id", "crew_name", "crew_type", "assignee_role", "shift", "shift_start", "shift_end",
-                            "status", "base_zone_code", "max_jobs_per_shift"])
-    copy("landmark_gazetteer", "landmarks", ["landmark_id", "landmark", "aliases", "dma_id", "lat", "lon"])
-    for key in ("as_of", "global_ingest_status"):          # the API does not store baseline_as_of
-        v = a.execute("SELECT value FROM data_clock WHERE key = ?", (key,)).fetchone()
-        if v:
-            c.execute("INSERT INTO app_state(key, value) VALUES (?, ?)", (key, v[0]))
-    c.commit()
-    return c
-
-
+# ---------------------------------------------------------------- one shared database layout (see docs/DB_INTEGRATION_PLAN.md)
 @lru_cache(maxsize=None)
 def both(scenarios=()):
-    a = connect(":memory:")
+    a = connect(":memory:")                      # the shared layout: API, ingest and roles use the same tables
     rebuild(a, scenarios=list(scenarios))
-    c = to_api_layout(a)
-    return a, c
+    return a, a
 
 
 def snapshot(conn):
@@ -126,14 +80,11 @@ def snapshot(conn):
     return {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tabs}
 
 
-# ---------------------------------------------------------------- both layouts give the same answer
-@pytest.mark.parametrize("sc", [(), ("A",), ("B",), ("C",), ("D",), ("E",)])
-def test_api_layout_and_ingest_layout_give_identical_queues(sc):
-    a, c = both(sc)
-    qa, qc = build_queue(a), build_queue(c)
-    key = lambda q: [(i["rank"], i["dma_id"], i["priority_score"], i["pattern"], i["confidence"],
-                      i["rank_frozen_at"], i["review_required"]) for i in q]       # noqa: E731
-    assert key(qa) == key(qc)
+# ---------------------------------------------------------------- the shared database is used in place
+def test_shared_layout_is_used_in_place_without_a_copy():
+    a, _ = both(())
+    conn, is_copy = adapter.canonical(a)
+    assert conn is a and is_copy is False
 
 
 def test_building_the_queue_does_not_change_the_api_database():
@@ -151,14 +102,15 @@ def test_unknown_database_layout_raises():
 
 
 def test_ground_truth_tags_in_the_api_database_are_never_used():
-    a, c = both(())
-    base = [(i["dma_id"], i["priority_score"]) for i in build_queue(c)]
-    c2 = to_api_layout(a)
-    c2.execute("UPDATE dma_metrics SET ground_truth_tag = 'physical_leak_onset' WHERE dma_id = 'DMA-UTT-011'")
-    c2.commit()
-    assert [(i["dma_id"], i["priority_score"]) for i in build_queue(c2)] == base
-    dst, _ = adapter.canonical(c2)
-    assert all("ground_truth" not in col["name"] for t in ("dma_metrics",) for col in dst.execute(f"PRAGMA table_info({t})"))
+    base_db = connect(":memory:")
+    rebuild(base_db, scenarios=[])
+    base = [(i["dma_id"], i["priority_score"]) for i in build_queue(base_db)]
+    tagged = connect(":memory:")
+    rebuild(tagged, scenarios=[])
+    tagged.execute("UPDATE dma_metrics SET ground_truth_tag = 'physical_leak_onset' WHERE dma_id = 'DMA-UTT-011'")
+    tagged.execute("INSERT INTO validation_labels (dma_id, ts, tag, source) VALUES ('DMA-UTT-011', '2025-12-01T00:00:00Z', 'physical_leak_onset', 'test')")
+    tagged.commit()
+    assert [(i["dma_id"], i["priority_score"]) for i in build_queue(tagged)] == base
 
 
 # ---------------------------------------------------------------- contract

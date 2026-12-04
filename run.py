@@ -47,9 +47,10 @@ def main() -> None:
 
     if args.command in ("replay", "reset") or args.reset:
         from app.api import pipeline
-        from app.db import connect, init_schema, reset_all
+        from app.db import connect, reset_all
+        from app.ingest.db import ensure_schema
         conn = connect(settings.db_path)
-        init_schema(conn)
+        ensure_schema(conn)
         if args.command == "reset" or args.reset:
             reset_all(conn)
             reps = pipeline.load_baseline(conn, settings.data_dir)

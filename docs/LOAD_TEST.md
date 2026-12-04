@@ -18,6 +18,7 @@
 | Local, modest | 50 | 60 s | 2,920 | **0 (0.00%)** | 48.8 | 5 | 9 | 16 | 30 |
 | Local, stress | 200 | 60 s | 11,663 | **0 (0.00%)** | 194.9 | 2 | 6 | 27 | 45 |
 | Docker compose (`loadtest` profile) | 30 | 20 s | 545 | **0 (0.00%)** | 28.6 | 5 | 14 | 29 | 36 |
+| **Docker, real fusion (A + B merged)** | 50 | 60 s | 2,869 | **0 (0.00%)** | 48.1 | 7 | 13 | 32 | 51 |
 
 `GET /queue` alone (the prioritization path):
 
@@ -26,12 +27,13 @@
 | Local, 50 users | 1,819 | 30.4 | 5 ms | 8 ms | 15 ms |
 | Local, 200 users | 7,218 | 120.6 | 2 ms | 5 ms | 26 ms |
 | Docker, 30 users | 359 | 18.9 | 5 ms | 13 ms | 21 ms |
+| Docker, real fusion, 50 users | 1,750 | 29.3 | 7 ms | 12 ms | 32 ms |
 
-Raw Locust CSVs are in `docs/loadtest/` (`local_*`, `stress200_*`, `compose_*`).
+Raw Locust CSVs are in `docs/loadtest/` (`local_*`, `stress200_*`, `compose_*`, `fusion50_*`).
 
 ## Reading these numbers honestly
 - **The queue is cached.** The ranked queue is rebuilt only when data changes (ingest, scenario replay, case action, resilience switch) and otherwise served from memory. In the first run 2,463 of 2,466 queue lookups were cache hits. The numbers above therefore mostly show the cost of HTTP + JSON serialisation, not of ranking.
-- **Cold path:** the built-in ranker builds the full 8-DMA queue in about 1 ms (3 builds = 3.3 ms in the Prometheus histogram `queue_build_seconds`). Member B's fusion layer will be heavier; re-run this test after it lands and update this file.
+- **Cold path:** the first runs (rows 1-3) used the built-in ranker, which builds the queue in about 1 ms. The last row uses the real roles and fusion (A + B). A cold build with them takes about 8-27 ms per request when the process is warm and about 0.25 s on average over the first three builds after start-up (0.75 s total, the first one is the slowest). The cache hides this: 2,413 of 2,422 queue lookups in the fusion run were hits.
 - **Not tested:** write-heavy load (ingest, case transitions), more than one worker process, a real network, datasets larger than 8 DMAs. SQLite serialises writers; this prototype is sized for a control room (tens of operators), not thousands of users.
 - **Single run each**; no confidence intervals. Differences of a few ms between runs are noise.
 

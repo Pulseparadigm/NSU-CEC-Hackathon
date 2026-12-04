@@ -78,7 +78,7 @@ def test_scenario_b_report_flood_verification_first(client):
     assert r.status_code == 200
     dhn = item(client.get("/queue").json(), "DMA-DHN-003")
     assert dhn["pattern"] == "report_cluster_unverified"
-    assert dhn["review_required"] is True and dhn["confidence"] < 0.6
+    assert dhn["review_required"] is True and dhn["confidence_band"] != "high"  # report-only: never high confidence
     assert "verif" in dhn["next_step"].lower()
 
 
@@ -88,8 +88,8 @@ def test_scenario_c_stale_pressure_degraded(client):
     q = client.get("/queue").json()
     assert q["degraded"] is True
     gul, mdp = item(q, "DMA-GUL-014"), item(q, "DMA-MDP-007")
-    assert gul["freshness"] == "stale" and gul["confidence"] <= 0.5 and gul["review_required"]
-    assert mdp["freshness"] == "offline" and mdp["confidence"] <= 0.3 and mdp["review_required"]
+    assert gul["freshness"] == "stale" and gul["confidence"] <= 0.6 and gul["review_required"]  # team cap: stale <= 0.6
+    assert mdp["freshness"] == "offline" and mdp["confidence"] <= 0.35 and mdp["review_required"]  # team cap: offline <= 0.35
     assert gul["rank_frozen_at"] == "2025-12-01T14:32:00Z"
     assert gul["priority_score"] == before["priority_score"]  # frozen, not recomputed on stale data
     # last known readings + original observation timestamp kept
@@ -202,6 +202,7 @@ def test_fusion_exception_degrades_to_fallback(client, monkeypatch):
         raise RuntimeError("model crashed")
     real = pipeline._external
     monkeypatch.setattr(pipeline, "_external", lambda m, f: boom if (m, f) == ("app.fusion", "build_queue") else real(m, f))
+    client.app.state.queue.invalidate()  # startup warmed the cache with a real fusion queue
     q = client.get("/queue").json()
     assert q["ranker"] == "fallback" and all(i["review_required"] for i in q["items"])
     assert any("Fusion layer error" in r for r in q["degraded_reasons"])

@@ -1,8 +1,9 @@
-"""Adapter between the API and the intelligence/ingest modules.
+"""Adapter between the API and the ingest / intelligence modules.
 
-Uses Member A's `app.ingest` and Member B's `app.fusion` when they provide the contract functions
-(see app/contracts.py); otherwise the built-in fallback modules. If fusion raises at runtime, the
-API degrades to the fallback ranker with review_required on every item, and logs + counts it.
+Ingest and scenario replay are Member A's `app.ingest` (one ingest path, called directly). The ranked queue
+is Member B's `app.fusion.build_queue` when it is importable; otherwise, or if it raises at runtime, the API
+degrades to the built-in fallback ranker (app/api/fallback_ranker.py) with review_required on every item,
+and logs + counts it.
 """
 from __future__ import annotations
 
@@ -15,12 +16,13 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from app.api import fallback_ingest, fallback_ranker
+from app import ingest as a_ingest
+from app.api import fallback_ranker
 from app.api.observability import (DEGRADED_DMAS, FUSION_FALLBACK, INGEST_ROWS, QUEUE_BUILD, QUEUE_CACHE,
                                    REVIEW_ITEMS)
 from app.api.timeutil import utcnow_iso
 from app.contracts import IngestReport, QueueItem, QueueResponse
-from app.db import data_version, get_as_of, get_state
+from app.db import bump_data_version, data_version, get_as_of, get_state
 
 log = logging.getLogger("pipeline")
 
@@ -36,8 +38,8 @@ def _external(module: str, func: str) -> Optional[Callable]:
 
 def components() -> dict[str, str]:
     return {
-        "ingest": "app.ingest" if _external("app.ingest", "load_baseline") else "builtin",
-        "scenarios": "app.ingest" if _external("app.ingest", "replay_scenario") else "builtin",
+        "ingest": "app.ingest",
+        "scenarios": "app.ingest",
         "fusion": "app.fusion" if _external("app.fusion", "build_queue") else "builtin",
     }
 
@@ -61,23 +63,23 @@ def _count(reports: list[IngestReport]) -> list[IngestReport]:
     return reports
 
 
-# ---------------------------------------------------------------- ingest
+# ---------------------------------------------------------------- ingest (Member A, called directly)
 def load_baseline(conn: sqlite3.Connection, data_dir: Path) -> list[IngestReport]:
-    fn = _external("app.ingest", "load_baseline")
-    res = fn(conn, data_dir) if fn else fallback_ingest.load_baseline(conn, data_dir)
+    res = a_ingest.load_baseline(conn, data_dir)
+    bump_data_version(conn)
     return _count(_as_reports(res, "baseline"))
 
 
 def ingest_rows(conn: sqlite3.Connection, data_dir: Path, kind: str, rows: list[dict], source: str) -> IngestReport:
-    fn = _external("app.ingest", "ingest_rows")
-    res = fn(conn, kind, rows, source) if fn else fallback_ingest.ingest_rows(conn, data_dir, kind, rows, source)
+    res = a_ingest.ingest_rows(conn, kind, rows, source)
+    bump_data_version(conn)
     reps = _count(_as_reports(res, kind))
     return reps[0] if reps else IngestReport(kind=kind, source=source)
 
 
 def replay_scenario(conn: sqlite3.Connection, data_dir: Path, scenario_id: str) -> list[IngestReport]:
-    fn = _external("app.ingest", "replay_scenario")
-    res = fn(conn, data_dir, scenario_id) if fn else fallback_ingest.replay_scenario(conn, data_dir, scenario_id)
+    res = a_ingest.replay_scenario(conn, data_dir, scenario_id)
+    bump_data_version(conn)
     return _count(_as_reports(res, f"scenario_{scenario_id}"))
 
 

@@ -75,7 +75,8 @@ Results and method: [docs/LOAD_TEST.md](docs/LOAD_TEST.md). CI (`.github/workflo
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - diagram: ingest, roles, fusion, app, monitoring; degradation ladder
 - [docs/LOAD_TEST.md](docs/LOAD_TEST.md) - latency and error rate
 - `context/` - problem brief, data notes, plan and decisions
-- Data note and responsible-design note: `docs/DATA_NOTE.md`, `docs/RESPONSIBLE_DESIGN.md` (owned by Members A and B)
+- [docs/DATA_NOTE.md](docs/DATA_NOTE.md) - how the 28-day history was generated, assumptions, limits
+- Responsible-design note: `docs/RESPONSIBLE_DESIGN.md` (Member B, still to be written)
 
 ## Limitations
-This is a 7-hour prototype on synthetic data. The built-in ranker is deliberately simple and transparent; thresholds were set by hand and validated only on the provided scenarios. SQLite with a single worker is sized for a control room, not city-wide traffic. Confidence values are heuristic caps, not calibrated probabilities. Every output is a *suspected* pattern that needs field verification.
+This is a 7-hour prototype on synthetic data. The roles and fusion rules are transparent but thresholds were set by hand and validated only on the provided scenarios. SQLite with a single worker is sized for a control room, not city-wide traffic. Confidence values are heuristic caps, not calibrated probabilities. Every output is a *suspected* pattern that needs field verification.
