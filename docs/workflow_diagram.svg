@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="690" viewBox="0 0 1500 690" font-family="Segoe UI, Arial, sans-serif">
+<rect width="1500" height="690" fill="#ffffff"/>
+<text x="750.0" y="42" text-anchor="middle" font-size="27" font-weight="700" fill="#111">Water Loss &amp; Leak Prioritization: how the system works</text>
+<text x="750.0" y="68" text-anchor="middle" font-size="15" fill="#555">Suggests where to verify first. A person decides every action: nothing is dispatched, billed or switched automatically.</text>
+<text x="120.0" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#777">1  DATA IN</text>
+<text x="330.0" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#777">2  CHECK & STORE</text>
+<text x="540.0" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#777">3  FOUR ROLES SCORE</text>
+<text x="750.0" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#777">4  FUSION DECIDES</text>
+<text x="960.0" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#777">5  OPERATOR APP</text>
+<text x="1170.0" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#777">6  HUMAN ACTS</text>
+<text x="1380.0" y="100" text-anchor="middle" font-size="13" font-weight="700" fill="#777">7  OUTCOME</text>
+<rect x="25" y="110" width="190" height="330" rx="12" fill="#d8f0ed" stroke="#2a9d8f" stroke-width="2.5"/>
+<text x="120.0" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#222">Data in</text>
+<text x="120.0" y="162" text-anchor="middle" font-size="13.5" fill="#333">8 CSV files + map</text>
+<text x="120.0" y="182" text-anchor="middle" font-size="13.5" fill="#333">meters, reports,</text>
+<text x="120.0" y="202" text-anchor="middle" font-size="13.5" fill="#333">work orders, pressure,</text>
+<text x="120.0" y="222" text-anchor="middle" font-size="13.5" fill="#333">critical sites, crews</text>
+<text x="120.0" y="242" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="120.0" y="262" text-anchor="middle" font-size="13.5" fill="#333">Scenarios A-E</text>
+<text x="120.0" y="282" text-anchor="middle" font-size="13.5" fill="#333">replay later events:</text>
+<text x="120.0" y="302" text-anchor="middle" font-size="13.5" fill="#333">billing spike, report</text>
+<text x="120.0" y="322" text-anchor="middle" font-size="13.5" fill="#333">flood, stale sensor,</text>
+<text x="120.0" y="342" text-anchor="middle" font-size="13.5" fill="#333">heat + leak, case closed</text>
+<rect x="235" y="110" width="190" height="330" rx="12" fill="#d8f0ed" stroke="#2a9d8f" stroke-width="2.5"/>
+<text x="330.0" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#222">Check &amp; store</text>
+<text x="330.0" y="162" text-anchor="middle" font-size="13.5" fill="#333">Schema validation</text>
+<text x="330.0" y="182" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="330.0" y="202" text-anchor="middle" font-size="13.5" fill="#333">6 bad rows rejected</text>
+<text x="330.0" y="222" text-anchor="middle" font-size="13.5" fill="#333">and logged, e.g.</text>
+<text x="330.0" y="242" text-anchor="middle" font-size="13.5" fill="#333">-50.0 consumption,</text>
+<text x="330.0" y="262" text-anchor="middle" font-size="13.5" fill="#333">unknown DMA-XXX-999</text>
+<text x="330.0" y="282" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="330.0" y="302" text-anchor="middle" font-size="13.5" fill="#333">28-day history per</text>
+<text x="330.0" y="322" text-anchor="middle" font-size="13.5" fill="#333">area (marked</text>
+<text x="330.0" y="342" text-anchor="middle" font-size="13.5" fill="#333">generated)</text>
+<text x="330.0" y="362" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="330.0" y="382" text-anchor="middle" font-size="13.5" fill="#333">One shared database</text>
+<rect x="445" y="110" width="190" height="330" rx="12" fill="#fafafa" stroke="#999" stroke-width="2"/>
+<rect x="453" y="116" width="174" height="89" rx="8" fill="#d8f0ed" stroke="#2a9d8f" stroke-width="2"/>
+<text x="540.0" y="136" text-anchor="middle" font-size="14.5" font-weight="700" fill="#222">Role 1 Temporal</text>
+<text x="540.0" y="154" text-anchor="middle" font-size="12.5" fill="#333">night flow vs own</text>
+<text x="540.0" y="170" text-anchor="middle" font-size="12.5" fill="#333">baseline, billing</text>
+<text x="540.0" y="186" text-anchor="middle" font-size="12.5" fill="#333">artifact, surge</text>
+<rect x="453" y="209" width="174" height="72" rx="8" fill="#d8f0ed" stroke="#2a9d8f" stroke-width="2"/>
+<text x="540.0" y="229" text-anchor="middle" font-size="14.5" font-weight="700" fill="#222">Role 2 Hydraulic</text>
+<text x="540.0" y="247" text-anchor="middle" font-size="12.5" fill="#333">sensor fresh/stale,</text>
+<text x="540.0" y="263" text-anchor="middle" font-size="12.5" fill="#333">work-order age, SLA</text>
+<rect x="453" y="285" width="174" height="72" rx="8" fill="#dde7fb" stroke="#3b6fd4" stroke-width="2"/>
+<text x="540.0" y="305" text-anchor="middle" font-size="14.5" font-weight="700" fill="#222">Role 3 Reports</text>
+<text x="540.0" y="323" text-anchor="middle" font-size="12.5" fill="#333">clean, dedupe, burst</text>
+<text x="540.0" y="339" text-anchor="middle" font-size="12.5" fill="#333">(rules; MuRIL optional)</text>
+<rect x="453" y="361" width="174" height="72" rx="8" fill="#dde7fb" stroke="#3b6fd4" stroke-width="2"/>
+<text x="540.0" y="381" text-anchor="middle" font-size="14.5" font-weight="700" fill="#222">Role 4 Impact</text>
+<text x="540.0" y="399" text-anchor="middle" font-size="12.5" fill="#333">people, clinics,</text>
+<text x="540.0" y="415" text-anchor="middle" font-size="12.5" fill="#333">schools within 400 m</text>
+<rect x="655" y="110" width="190" height="330" rx="12" fill="#dde7fb" stroke="#3b6fd4" stroke-width="2.5"/>
+<text x="750.0" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#222">Fusion policy</text>
+<text x="750.0" y="162" text-anchor="middle" font-size="13.5" fill="#333">Combines the roles:</text>
+<text x="750.0" y="182" text-anchor="middle" font-size="13.5" fill="#333">evidence = 60% R1</text>
+<text x="750.0" y="202" text-anchor="middle" font-size="13.5" fill="#333">+ 20% R2 + 20% R3,</text>
+<text x="750.0" y="222" text-anchor="middle" font-size="13.5" fill="#333">scaled by impact (R4)</text>
+<text x="750.0" y="242" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="750.0" y="262" text-anchor="middle" font-size="13.5" fill="#333">Safety caps:</text>
+<text x="750.0" y="282" text-anchor="middle" font-size="13.5" fill="#333">reports only &lt;= 0.6</text>
+<text x="750.0" y="302" text-anchor="middle" font-size="13.5" fill="#333">stale sensor &lt;= 0.6</text>
+<text x="750.0" y="322" text-anchor="middle" font-size="13.5" fill="#333">offline sensor &lt;= 0.35</text>
+<text x="750.0" y="342" text-anchor="middle" font-size="13.5" fill="#333">role down: -0.15 and a</text>
+<text x="750.0" y="362" text-anchor="middle" font-size="13.5" fill="#333">fallback ranker</text>
+<text x="750.0" y="382" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="750.0" y="402" text-anchor="middle" font-size="13.5" fill="#333">Output: priority,</text>
+<text x="750.0" y="422" text-anchor="middle" font-size="13.5" fill="#333">confidence, review flag</text>
+<rect x="865" y="110" width="190" height="330" rx="12" fill="#fbe6d3" stroke="#e07b2a" stroke-width="2.5"/>
+<text x="960.0" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#222">Operator app</text>
+<text x="960.0" y="162" text-anchor="middle" font-size="13.5" fill="#333">Ranked queue with</text>
+<text x="960.0" y="182" text-anchor="middle" font-size="13.5" fill="#333">visible factors</text>
+<text x="960.0" y="202" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="960.0" y="222" text-anchor="middle" font-size="13.5" fill="#333">Evidence + English</text>
+<text x="960.0" y="242" text-anchor="middle" font-size="13.5" fill="#333">explanation + Bangla</text>
+<text x="960.0" y="262" text-anchor="middle" font-size="13.5" fill="#333">alert, e.g. night flow</text>
+<text x="960.0" y="282" text-anchor="middle" font-size="13.5" fill="#333">21.5 vs 18.3 kL/h (+17%)</text>
+<text x="960.0" y="302" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="960.0" y="322" text-anchor="middle" font-size="13.5" fill="#333">Map, degraded-mode</text>
+<text x="960.0" y="342" text-anchor="middle" font-size="13.5" fill="#333">banner when data is</text>
+<text x="960.0" y="362" text-anchor="middle" font-size="13.5" fill="#333">stale or a role is down</text>
+<text x="960.0" y="382" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="960.0" y="402" text-anchor="middle" font-size="13.5" fill="#333">Wording: suspected</text>
+<text x="960.0" y="422" text-anchor="middle" font-size="13.5" fill="#333">loss, needs verification</text>
+<rect x="1075" y="110" width="190" height="330" rx="12" fill="#f3e3f7" stroke="#9b4fb3" stroke-width="2.5"/>
+<text x="1170.0" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#222">A person decides</text>
+<text x="1170.0" y="162" text-anchor="middle" font-size="13.5" fill="#333">Open a case with an</text>
+<text x="1170.0" y="182" text-anchor="middle" font-size="13.5" fill="#333">owner</text>
+<text x="1170.0" y="202" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="1170.0" y="222" text-anchor="middle" font-size="13.5" fill="#333">assign &gt; acknowledge &gt;</text>
+<text x="1170.0" y="242" text-anchor="middle" font-size="13.5" fill="#333">in progress &gt; resolve</text>
+<text x="1170.0" y="262" text-anchor="middle" font-size="13.5" fill="#333">&gt; close (or escalate)</text>
+<text x="1170.0" y="282" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="1170.0" y="302" text-anchor="middle" font-size="13.5" fill="#333">Crew suggestions need</text>
+<text x="1170.0" y="322" text-anchor="middle" font-size="13.5" fill="#333">human confirmation</text>
+<text x="1170.0" y="342" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="1170.0" y="362" text-anchor="middle" font-size="13.5" fill="#333">Every step is written</text>
+<text x="1170.0" y="382" text-anchor="middle" font-size="13.5" fill="#333">to the audit trail</text>
+<text x="1170.0" y="402" text-anchor="middle" font-size="13.5" fill="#333">(CSV export)</text>
+<rect x="1285" y="110" width="190" height="330" rx="12" fill="#dde7fb" stroke="#3b6fd4" stroke-width="2.5"/>
+<text x="1380.0" y="136" text-anchor="middle" font-size="17" font-weight="700" fill="#222">Outcome = a label</text>
+<text x="1380.0" y="162" text-anchor="middle" font-size="13.5" fill="#333">Resolve needs one of:</text>
+<text x="1380.0" y="182" text-anchor="middle" font-size="13.5" fill="#333">leak_confirmed</text>
+<text x="1380.0" y="202" text-anchor="middle" font-size="13.5" fill="#333">no_leak_found</text>
+<text x="1380.0" y="222" text-anchor="middle" font-size="13.5" fill="#333">billing_error</text>
+<text x="1380.0" y="242" text-anchor="middle" font-size="13.5" fill="#333">false_alarm</text>
+<text x="1380.0" y="262" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="1380.0" y="282" text-anchor="middle" font-size="13.5" fill="#333">Scores at alert time</text>
+<text x="1380.0" y="302" text-anchor="middle" font-size="13.5" fill="#333">are saved with it</text>
+<text x="1380.0" y="322" text-anchor="middle" font-size="13.5" fill="#333"></text>
+<text x="1380.0" y="342" text-anchor="middle" font-size="13.5" fill="#333">GET /outcomes gives</text>
+<text x="1380.0" y="362" text-anchor="middle" font-size="13.5" fill="#333">labelled rows, later</text>
+<text x="1380.0" y="382" text-anchor="middle" font-size="13.5" fill="#333">used to check or refit</text>
+<text x="1380.0" y="402" text-anchor="middle" font-size="13.5" fill="#333">the weights</text>
+<line x1="217" y1="275.0" x2="223" y2="275.0" stroke="#555" stroke-width="2.5"/>
+<polygon points="233,275.0 220,268.0 220,282.0" fill="#555"/>
+<line x1="427" y1="275.0" x2="433" y2="275.0" stroke="#555" stroke-width="2.5"/>
+<polygon points="443,275.0 430,268.0 430,282.0" fill="#555"/>
+<line x1="637" y1="275.0" x2="643" y2="275.0" stroke="#555" stroke-width="2.5"/>
+<polygon points="653,275.0 640,268.0 640,282.0" fill="#555"/>
+<line x1="847" y1="275.0" x2="853" y2="275.0" stroke="#555" stroke-width="2.5"/>
+<polygon points="863,275.0 850,268.0 850,282.0" fill="#555"/>
+<line x1="1057" y1="275.0" x2="1063" y2="275.0" stroke="#555" stroke-width="2.5"/>
+<polygon points="1073,275.0 1060,268.0 1060,282.0" fill="#555"/>
+<line x1="1267" y1="275.0" x2="1273" y2="275.0" stroke="#555" stroke-width="2.5"/>
+<polygon points="1283,275.0 1270,268.0 1270,282.0" fill="#555"/>
+<path d="M 1380.0 444 V 492 H 750.0 V 460" fill="none" stroke="#9b4fb3" stroke-width="2.5" stroke-dasharray="7 5"/>
+<polygon points="750.0,446 743.0,459 757.0,459" fill="#9b4fb3"/>
+<text x="1065.0" y="486" text-anchor="middle" font-size="13.5" fill="#7a2f95" font-weight="600">learning loop: confirmed outcomes show whether the rules and weights were right</text>
+<rect x="25" y="518" width="1450" height="74" rx="12" fill="#fbe6d3" stroke="#e07b2a" stroke-width="2.5"/>
+<text x="750.0" y="545" text-anchor="middle" font-size="17" font-weight="700" fill="#222">Runs and is watched all the time</text>
+<text x="750.0" y="570" text-anchor="middle" font-size="14" fill="#333">docker compose up --build  |  health and readiness checks  |  JSON logs with personal data hidden  |  Prometheus metrics + Grafana  |  load test: 0 failures at 200 users</text>
+<text x="25" y="660" font-size="14" font-weight="700" fill="#333">Built by:</text>
+<rect x="110" y="646" width="22" height="22" rx="5" fill="#d8f0ed" stroke="#2a9d8f" stroke-width="2.5"/>
+<text x="140" y="662" font-size="14" fill="#333">Member A: data and signals</text>
+<rect x="420" y="646" width="22" height="22" rx="5" fill="#dde7fb" stroke="#3b6fd4" stroke-width="2.5"/>
+<text x="450" y="662" font-size="14" fill="#333">Member B: reports, fusion, ranking</text>
+<rect x="730" y="646" width="22" height="22" rx="5" fill="#fbe6d3" stroke="#e07b2a" stroke-width="2.5"/>
+<text x="760" y="662" font-size="14" fill="#333">Member C: app and operations</text>
+<rect x="1040" y="646" width="22" height="22" rx="5" fill="#f3e3f7" stroke="#9b4fb3" stroke-width="2.5"/>
+<text x="1070" y="662" font-size="14" fill="#333">Human decision</text>
+</svg>
