@@ -1,0 +1,32 @@
+# STATUS / HANDOFF - update this file at the end of every work session
+
+Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "Progress log".
+
+## How to start (for the next Claude)
+1. Read `CLAUDE.md` (rules - especially **never touch C:**), then this folder in order: `00_STATUS_HANDOFF.md` -> `01_PROJECT_BRIEF.md` -> `02_DATA_NOTES.md` -> `03_PLAN_AND_DECISIONS.md`.
+2. Env (bash): `cd /d/Hackathon; export TEMP='D:\Hackathon\.tmp' TMP='D:\Hackathon\.tmp' PIP_CACHE_DIR='D:\Hackathon\.cache\pip'; set -a; . ./.env; set +a` then use `.venv/Scripts/python`.
+3. Use `python -I` when running scripts that read untrusted files. Don't print `.env` contents.
+4. Commit with the attribution line the harness gives; push is configured (token stored in `.git/credentials` on D:, gitignored by nature of `.git`).
+
+## Current state
+- [x] Repo on GitHub (`main`), git remote set. Only the initial commit is pushed; later files (context/, docs/, requirements.txt, data files) are **uncommitted** unless the log says otherwise.
+- [x] venv + dependencies installed (fastapi, uvicorn, pandas, numpy, scikit-learn, scipy, statsmodels, jsonschema, prometheus-client, httpx, pytest, locust, shapely, pypdf, reportlab, kaggle).
+- [x] Problem statement + Data_Pack read and summarised (`context/`, `docs/NeuraHack_2026_Summary.pdf`).
+- [ ] NO application code written yet. Start at "0:00-0:45" in `03_PLAN_AND_DECISIONS.md`.
+
+## Requirements added by the user
+- **Cross-platform (Windows/macOS/Linux)** - see "CROSS-PLATFORM REQUIREMENT" in `03_PLAN_AND_DECISIONS.md`. `docs/make_summary.py` is already path-independent.
+- PDF rendering to PNG works here via PyMuPDF (`import pymupdf`), output to `.tmp/pages/` - use it to visually check generated PDFs.
+
+## Open questions for the user
+- Docker is not installed; Docker Desktop stores data on C: by default (conflicts with the D:-only rule). Run-script-only vs install Docker and relocate its data?
+- Team size / do teammates need to run it? UI language (English UI + Bangla alert sample is the default plan).
+
+## Gotchas
+- Windows + Git Bash; no `gh`, no Docker, no Node, no poppler (cannot render PDFs to images; extract text with pypdf).
+- Claude Code's own temp/task-output files go to C: and cannot be redirected from inside a session.
+- The harness working directory can drift (it moved into Data_Pack/samples after a `cd`); use absolute paths.
+- `Data_Pack/` is original input - do not modify. `__MACOSX/` and `Data_Pack.zip` are junk from the download.
+
+## Progress log
+- 2026-12-04: git init + GitHub connect; Kaggle CLI set up; read PDF + Data_Pack; installed deps; wrote context/ and docs summary PDF.

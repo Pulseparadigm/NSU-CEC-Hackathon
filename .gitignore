@@ -2,3 +2,6 @@
 .cache/
 .venv/
 .claude-config/
+.env
+.kaggle/
+__MACOSX/
