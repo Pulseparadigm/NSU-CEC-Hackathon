@@ -19,7 +19,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS dma_master (
   dma_id TEXT PRIMARY KEY, name TEXT NOT NULL, zone_code TEXT NOT NULL,
   centroid_lat REAL NOT NULL, centroid_lon REAL NOT NULL,
-  population_est INTEGER, pipe_km_est REAL, parent_dma_id TEXT
+  population_est INTEGER, pipe_km_est REAL, parent_dma_id TEXT,
+  boundary_geojson TEXT              -- geometry JSON, kept in sync with dma_boundaries by triggers (Member B reads this)
 );
 CREATE TABLE IF NOT EXISTS dma_boundaries (
   dma_id TEXT PRIMARY KEY, geojson TEXT NOT NULL
@@ -86,6 +87,9 @@ CREATE TABLE IF NOT EXISTS rank_snapshot (
 CREATE TABLE IF NOT EXISTS app_state (
   key TEXT PRIMARY KEY, value TEXT
 );
+-- Read-only alias: Member B's fusion adapter recognises the shared layout by this name and then
+-- uses the connection as-is (no copy). Writers must use app_state / get_state / set_state.
+CREATE VIEW IF NOT EXISTS data_clock AS SELECT key, value FROM app_state;
 """
 
 DATA_TABLES = (
@@ -105,16 +109,44 @@ def connect(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+BOUNDARY_TRIGGERS = """
+CREATE TRIGGER IF NOT EXISTS trg_boundary_ins AFTER INSERT ON dma_boundaries
+BEGIN UPDATE dma_master SET boundary_geojson = NEW.geojson WHERE dma_id = NEW.dma_id; END;
+CREATE TRIGGER IF NOT EXISTS trg_boundary_upd AFTER UPDATE OF geojson ON dma_boundaries
+BEGIN UPDATE dma_master SET boundary_geojson = NEW.geojson WHERE dma_id = NEW.dma_id; END;
+CREATE TRIGGER IF NOT EXISTS trg_boundary_del AFTER DELETE ON dma_boundaries
+BEGIN UPDATE dma_master SET boundary_geojson = NULL WHERE dma_id = OLD.dma_id; END;
+CREATE TRIGGER IF NOT EXISTS trg_master_ins AFTER INSERT ON dma_master
+BEGIN UPDATE dma_master SET boundary_geojson = (SELECT geojson FROM dma_boundaries WHERE dma_id = NEW.dma_id)
+      WHERE dma_id = NEW.dma_id; END;
+"""
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    # migrate databases created before boundary_geojson existed (e.g. an old Docker volume)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(dma_master)")}
+    if "boundary_geojson" not in cols:
+        conn.execute("ALTER TABLE dma_master ADD COLUMN boundary_geojson TEXT")
+        conn.execute("UPDATE dma_master SET boundary_geojson = "
+                     "(SELECT geojson FROM dma_boundaries b WHERE b.dma_id = dma_master.dma_id)")
+    conn.executescript(BOUNDARY_TRIGGERS)
     conn.commit()
 
 
 def reset_all(conn: sqlite3.Connection) -> None:
+    """Wipe all data. The data version keeps counting up (other worker processes compare it to decide
+    whether their cached queue is still valid) and the resilience switches (`res.*`) survive a reset."""
+    old_version = int(get_state(conn, "data_version", "0") or 0)
+    keep = [(r["key"], r["value"]) for r in conn.execute("SELECT key, value FROM app_state WHERE key LIKE 'res.%'")]
     for t in DATA_TABLES:
         conn.execute(f"DELETE FROM {t}")
     conn.execute("DELETE FROM sqlite_sequence")
+    for k, v in keep:
+        set_state(conn, k, v)
+    set_state(conn, "data_version", str(old_version + 1))
     conn.commit()
+    LOCAL_BUMPS[0] += 1
 
 
 @contextmanager
@@ -139,9 +171,13 @@ def set_state(conn: sqlite3.Connection, key: str, value: Any) -> None:
     )
 
 
+LOCAL_BUMPS = [0]  # bumped by every writer in THIS process; lets the queue cache skip stale reads of data_version
+
+
 def bump_data_version(conn: sqlite3.Connection) -> int:
     v = int(get_state(conn, "data_version", "0") or 0) + 1
     set_state(conn, "data_version", str(v))
+    LOCAL_BUMPS[0] += 1
     return v
 
 

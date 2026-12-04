@@ -1,5 +1,8 @@
 # Rules for Claude
 
+## Ask, don't self-confirm (user rule)
+If unsure about ANY requirement, data interpretation, threshold, design choice or risky action, STOP and ask the user to confirm. Never assume the answer yourself and never treat your own earlier suggestion as approved. Record confirmed decisions in `context/03_PLAN_AND_DECISIONS.md` (decision log).
+
 ## START HERE (project knowledge lives in `context/`)
 Project: NeuraHack 2026 - Water Loss & Leak Prioritization Command Platform (7h hackathon).
 Before doing anything, read in order: `context/00_STATUS_HANDOFF.md` (current state + how to start) ->

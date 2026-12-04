@@ -1,8 +1,9 @@
-"""Adapter between the API and the intelligence/ingest modules.
+"""Adapter between the API and the ingest / intelligence modules.
 
-Uses Member A's `app.ingest` and Member B's `app.fusion` when they provide the contract functions
-(see app/contracts.py); otherwise the built-in fallback modules. If fusion raises at runtime, the
-API degrades to the fallback ranker with review_required on every item, and logs + counts it.
+Ingest and scenario replay are Member A's `app.ingest` (one ingest path, called directly). The ranked queue
+is Member B's `app.fusion.build_queue` when it is importable; otherwise, or if it raises at runtime, the API
+degrades to the built-in fallback ranker (app/api/fallback_ranker.py) with review_required on every item,
+and logs + counts it.
 """
 from __future__ import annotations
 
@@ -15,14 +16,18 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from app.api import fallback_ingest, fallback_ranker
+from app import db as _db
+from app import ingest as a_ingest
+from app.api import fallback_ranker
 from app.api.observability import (DEGRADED_DMAS, FUSION_FALLBACK, INGEST_ROWS, QUEUE_BUILD, QUEUE_CACHE,
                                    REVIEW_ITEMS)
 from app.api.timeutil import utcnow_iso
 from app.contracts import IngestReport, QueueItem, QueueResponse
-from app.db import data_version, get_as_of, get_state
+from app.db import bump_data_version, data_version, get_as_of, get_state
 
 log = logging.getLogger("pipeline")
+
+DV_TTL_SECONDS = 0.5  # how long a worker trusts its last read of data_version (other workers may have written)
 
 
 def _external(module: str, func: str) -> Optional[Callable]:
@@ -36,8 +41,8 @@ def _external(module: str, func: str) -> Optional[Callable]:
 
 def components() -> dict[str, str]:
     return {
-        "ingest": "app.ingest" if _external("app.ingest", "load_baseline") else "builtin",
-        "scenarios": "app.ingest" if _external("app.ingest", "replay_scenario") else "builtin",
+        "ingest": "app.ingest",
+        "scenarios": "app.ingest",
         "fusion": "app.fusion" if _external("app.fusion", "build_queue") else "builtin",
     }
 
@@ -61,23 +66,23 @@ def _count(reports: list[IngestReport]) -> list[IngestReport]:
     return reports
 
 
-# ---------------------------------------------------------------- ingest
+# ---------------------------------------------------------------- ingest (Member A, called directly)
 def load_baseline(conn: sqlite3.Connection, data_dir: Path) -> list[IngestReport]:
-    fn = _external("app.ingest", "load_baseline")
-    res = fn(conn, data_dir) if fn else fallback_ingest.load_baseline(conn, data_dir)
+    res = a_ingest.load_baseline(conn, data_dir)
+    bump_data_version(conn)
     return _count(_as_reports(res, "baseline"))
 
 
 def ingest_rows(conn: sqlite3.Connection, data_dir: Path, kind: str, rows: list[dict], source: str) -> IngestReport:
-    fn = _external("app.ingest", "ingest_rows")
-    res = fn(conn, kind, rows, source) if fn else fallback_ingest.ingest_rows(conn, data_dir, kind, rows, source)
+    res = a_ingest.ingest_rows(conn, kind, rows, source)
+    bump_data_version(conn)
     reps = _count(_as_reports(res, kind))
     return reps[0] if reps else IngestReport(kind=kind, source=source)
 
 
 def replay_scenario(conn: sqlite3.Connection, data_dir: Path, scenario_id: str) -> list[IngestReport]:
-    fn = _external("app.ingest", "replay_scenario")
-    res = fn(conn, data_dir, scenario_id) if fn else fallback_ingest.replay_scenario(conn, data_dir, scenario_id)
+    res = a_ingest.replay_scenario(conn, data_dir, scenario_id)
+    bump_data_version(conn)
     return _count(_as_reports(res, f"scenario_{scenario_id}"))
 
 
@@ -91,14 +96,47 @@ class QueueService:
         self._build_lock = threading.Lock()
         self._cache_key: Optional[tuple] = None
         self._cache: Optional[QueueResponse] = None
+        self._cache_bytes: Optional[bytes] = None   # the same queue, already serialized to JSON
+        self._dv_cache: Optional[tuple] = None      # (read at, data_version, local bump counter)
         self._snapshot: Optional[dict] = None
 
     def invalidate(self) -> None:
         with self._lock:
-            self._cache_key, self._cache = None, None
+            self._cache_key, self._cache, self._cache_bytes = None, None, None
+            self._dv_cache = None
+
+    def _data_version(self, conn: sqlite3.Connection) -> int:
+        """data_version with a short TTL: other worker processes change it, this process's own writers
+        reset it at once (LOCAL_BUMPS), so a repeat /queue costs no database read."""
+        now, local = time.monotonic(), _db.LOCAL_BUMPS[0]
+        c = self._dv_cache
+        if c is not None and now - c[0] < DV_TTL_SECONDS and c[2] == local:
+            return c[1]
+        v = data_version(conn)
+        self._dv_cache = (now, v, local)
+        return v
+
+    def peek_bytes(self, disabled_roles: set[str], fusion_down: bool) -> Optional[bytes]:
+        """Hot path: the serialized queue if the cache is valid, with no database and no model work; else None."""
+        c = self._dv_cache
+        if c is None or time.monotonic() - c[0] >= DV_TTL_SECONDS or c[2] != _db.LOCAL_BUMPS[0]:
+            return None
+        key = (c[1], tuple(sorted(disabled_roles)), fusion_down, components()["fusion"])
+        with self._lock:
+            if self._cache_key == key and self._cache_bytes is not None:
+                QUEUE_CACHE.labels("hit").inc()
+                return self._cache_bytes
+        return None
+
+    def get_bytes(self, conn: sqlite3.Connection, disabled_roles: set[str], fusion_down: bool) -> bytes:
+        resp = self.get(conn, disabled_roles, fusion_down)
+        with self._lock:
+            if self._cache is resp and self._cache_bytes is not None:
+                return self._cache_bytes
+        return resp.model_dump_json().encode()
 
     def get(self, conn: sqlite3.Connection, disabled_roles: set[str], fusion_down: bool) -> QueueResponse:
-        key = (data_version(conn), tuple(sorted(disabled_roles)), fusion_down, components()["fusion"])
+        key = (self._data_version(conn), tuple(sorted(disabled_roles)), fusion_down, components()["fusion"])
         with self._lock:
             if self._cache_key == key and self._cache is not None:
                 QUEUE_CACHE.labels("hit").inc()
@@ -110,8 +148,9 @@ class QueueService:
                     return self._cache
             QUEUE_CACHE.labels("miss").inc()
             resp = self._build(conn, disabled_roles, fusion_down)
+            payload = resp.model_dump_json().encode()
             with self._lock:
-                self._cache_key, self._cache = key, resp
+                self._cache_key, self._cache, self._cache_bytes = key, resp, payload
             self._save_snapshot(resp)
             return resp
 
@@ -145,6 +184,9 @@ class QueueService:
         items.sort(key=lambda i: (i.rank if i.rank > 0 else 10**6, -i.priority_score))
         for n, it in enumerate(items, start=1):
             it.rank = n
+        for it in items:  # fusion leaves the Bangla sample alert empty; derive it from the item's own evidence
+            if not it.alert_bn:
+                it.alert_bn = fallback_ranker.alert_bn_for_item(it, as_of)
         self._attach_cases(conn, items)
         self._update_rank_snapshot(conn, items, as_of)
 

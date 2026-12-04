@@ -47,9 +47,10 @@ def main() -> None:
 
     if args.command in ("replay", "reset") or args.reset:
         from app.api import pipeline
-        from app.db import connect, init_schema, reset_all
+        from app.db import connect, reset_all
+        from app.ingest.db import ensure_schema
         conn = connect(settings.db_path)
-        init_schema(conn)
+        ensure_schema(conn)
         if args.command == "reset" or args.reset:
             reset_all(conn)
             reps = pipeline.load_baseline(conn, settings.data_dir)
@@ -69,11 +70,48 @@ def main() -> None:
     import uvicorn
     host = args.host or settings.host
     port = args.port or settings.port
+    workers = 1 if args.reload else _worker_count()
+    if workers > 1:
+        _prepare_multi_worker(settings, port)
     print(f"NRW Command: open http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}/  "
-          f"(health: /health, metrics: /metrics, API docs: /docs)")
-    uvicorn.run("app.api.main:app", host=host, port=port, reload=args.reload,
-                log_config=None, access_log=False, workers=1)
+          f"({workers} worker process{'es' if workers > 1 else ''}; health: /health, metrics: /metrics, API docs: /docs)")
+    # backlog: queue of connections waiting to be accepted during a burst (capped by the OS, see docs/LOAD_TEST.md)
+    uvicorn.run("app.api.main:app", host=host, port=port, reload=args.reload, log_config=None, access_log=False,
+                workers=workers, backlog=int(os.environ.get("BACKLOG", "8192")),
+                timeout_keep_alive=int(os.environ.get("KEEPALIVE_SECONDS", "30")))
 
+
+def _worker_count() -> int:
+    """WEB_CONCURRENCY if set, else one worker per CPU core (at most 8)."""
+    raw = os.environ.get("WEB_CONCURRENCY")
+    if raw and raw.isdigit() and int(raw) >= 1:
+        return int(raw)
+    return max(1, min(os.cpu_count() or 1, 8))
+
+
+def _prepare_multi_worker(settings, port: int) -> None:
+    """Things that must happen once, before the worker processes start."""
+    from app.api import pipeline
+    from app.api.resilience import STATE
+    from app.db import connect, get_state
+    from app.ingest.db import ensure_schema
+    # 1. one place loads the baseline, so workers never race to do it
+    conn = connect(settings.db_path)
+    try:
+        ensure_schema(conn)
+        if settings.autoload_baseline and get_state(conn, "baseline_loaded") != "1":
+            pipeline.load_baseline(conn, settings.data_dir)
+    finally:
+        conn.close()
+    # 2. start in normal mode: forget resilience switches left over from a previous run
+    STATE.bind(settings.db_path)
+    STATE.clear_stored()
+    # 3. metrics from all workers are merged through a shared folder (read by /metrics)
+    prom = settings.db_path.parent / f"prom-{port}"
+    prom.mkdir(parents=True, exist_ok=True)
+    for f in prom.glob("*.db"):
+        f.unlink()
+    os.environ["PROMETHEUS_MULTIPROC_DIR"] = str(prom)
 
 if __name__ == "__main__":
     os.chdir(ROOT)
