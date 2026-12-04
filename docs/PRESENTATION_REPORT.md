@@ -3,6 +3,8 @@
 NeuraHack 2026 final. Written for the judges and for the team's own presentation. Every number in this report comes from the
 project's own files, tests or logs (the source is named next to it). All data in the project is synthetic.
 
+**Team:** Roza (Member A, data and signals), Sakib (Member B, reports, fusion and ranking), Ayasha (Member C, app and operations).
+
 Live demo: https://nrw-command.onrender.com (free tier: the first request after a pause takes about a minute).
 Source: GitHub repository `NSU-CEC-Hackathon`, branch `main`.
 
@@ -39,9 +41,9 @@ messy signals (night flow, pressure, old work orders, duplicated citizen posts).
 
 | Member | Owned | Scoring areas they carried |
 |---|---|---|
-| **A: data and signals** | `app/ingest`, Role 1 (temporal), Role 2 (hydraulic) | Ingest and scenarios (15) + half of Intelligence (25) |
-| **B: reports, fusion, ranking** | Role 3 (reports), Role 4 (impact), the fusion policy, explanations | Intelligence and fusion (25), safe wording |
-| **C: app and operations** | API, case workflow, UI, Docker, monitoring, load test, CI | Operator app (20), Deploy/observe/load (15), Docs (10), resilience UI |
+| **Roza (A): data and signals** | `app/ingest`, Role 1 (temporal), Role 2 (hydraulic) | Ingest and scenarios (15) + half of Intelligence (25) |
+| **Sakib (B): reports, fusion, ranking** | Role 3 (reports), Role 4 (impact), the fusion policy, explanations | Intelligence and fusion (25), safe wording |
+| **Ayasha (C): app and operations** | API, case workflow, UI, Docker, monitoring, load test, CI | Operator app (20), Deploy/observe/load (15), Docs (10), resilience UI |
 
 **Order of work (agreed at the start):**
 1. All three agreed the **contracts** first: shared database tables, the role output shape
@@ -88,7 +90,7 @@ Everything generated is labelled, seeded (so every machine gets the same rows), 
 | **Daily meter history** | **207 rows** (28 days x 8 areas = 224; 17 are original) | Own-baseline detection by Role 1 | `source=generated`, generator `history_v1`, copy in `data/generated/dma_metrics_history.csv` |
 | **Background citizen reports** | **601 reports**, 4 Nov to 27 Nov | The normal report rate per area (Role 3's baseline) | Separate table `report_history`, never in the live queue |
 | **Injected events** (to test detectors) | 4 meter events (a billing batch in BRD-005, a short leak in MOT-012, an `estimated` day in UTT-011, an `interpolated` day in MDP-019) + 2 report clusters | Detector tests | Labels only in `validation_labels` |
-| **Simulated cases** | **600** (leak, billing artifact, demand surge, leak plus surge, report flood, stale leak, normal), plus Member A's separate 140-case check | Checking and tuning the fusion | Labels stay in Python, never written to the database; 420 tuning / 180 held out |
+| **Simulated cases** | **600** (leak, billing artifact, demand surge, leak plus surge, report flood, stale leak, normal), plus Roza's separate 140-case check | Checking and tuning the fusion | Labels stay in Python, never written to the database; 420 tuning / 180 held out |
 | **Complaint texts for the MuRIL model** | **360** training texts (5 labels x Bangla, Banglish, English) | Fine-tuning | Written by Claude, marked as such |
 | **Labelled test texts** | **63** development texts and **30** unseen texts | Measuring the report classifier | The 30 unseen texts were never used for training |
 
@@ -118,12 +120,12 @@ Data_Pack files ──► INGEST ──► ONE SQLITE DB ──► 4 ROLES ─�
 
 | Role | Owner | Question | Technique (CPU only) |
 |---|---|---|---|
-| 1 Temporal / NRW | A | Is this area behaving unusually against its *own* last 28 days? | Median and MAD z-scores, CUSUM drift (k=0.5, h=5), billing-artifact test, demand-surge test |
-| 2 Hydraulic / stress | A | Are the sensors fresh? Is there pressure stress, an old work order, an SLA at risk? | Pressure events by severity and age, sensor freshness (live / stale / offline), work-order age and SLA |
-| 3 Citizen reports | B | What do citizens say, once duplicates and echoes are removed? | Normalization, gazetteer and fuzzy matching, TF-IDF duplicate detection, keyword lexicon, burst rule (5 or more in 30 minutes), 400 m location split |
-| 4 Impact ranker | B | How much does it matter if the problem is real? | Multi-criteria score: critical sites within 400 m, population, loss size, urgency |
+| 1 Temporal / NRW | Roza (A) | Is this area behaving unusually against its *own* last 28 days? | Median and MAD z-scores, CUSUM drift (k=0.5, h=5), billing-artifact test, demand-surge test |
+| 2 Hydraulic / stress | Roza (A) | Are the sensors fresh? Is there pressure stress, an old work order, an SLA at risk? | Pressure events by severity and age, sensor freshness (live / stale / offline), work-order age and SLA |
+| 3 Citizen reports | Sakib (B) | What do citizens say, once duplicates and echoes are removed? | Normalization, gazetteer and fuzzy matching, TF-IDF duplicate detection, keyword lexicon, burst rule (5 or more in 30 minutes), 400 m location split |
+| 4 Impact ranker | Sakib (B) | How much does it matter if the problem is real? | Multi-criteria score: critical sites within 400 m, population, loss size, urgency |
 
-**Fusion policy** (B), a readable rules layer:
+**Fusion policy** (Sakib), a readable rules layer:
 - `evidence = 0.6 x Role 1 + 0.2 x Role 2 + 0.2 x Role 3`
 - `priority = evidence x (0.4 + 0.6 x Role 4 impact)`
 - Safety caps: **reports only at most 0.6**; stale sensor at most 0.6; offline sensor at most 0.35; each missing role -0.15; conflicting signals -0.2; `review_required` below 0.5.
@@ -185,7 +187,7 @@ review below 0.5, the billing-artifact exception) stay policy and are not tuned.
 | Role 4 | Multi-criteria scoring | Live |
 | Fusion | Transparent rule policy with caps | Live |
 | Explanations | **Templates over stored numbers** (no free-text language model, so it cannot invent a reading) | Live |
-| **Fine-tuned `google/muril-base-cased`** (Apache-2.0) | Complaint classifier, 5 labels | **Optional, built and tested, not connected to the live system** |
+| **Fine-tuned `google/muril-base-cased`** (Apache-2.0) | Complaint classifier, 5 labels | **Optional and off by default**: the code is wired into Role 3, but the live demo does not enable it (no weights on the server) |
 
 **Why no large language model:** the problem statement says explanations must cite stored evidence and not invent readings. A template can do this
 by construction, runs on CPU, and is fast.
@@ -201,7 +203,7 @@ by construction, runs on CPU, and is fast.
 
 Rules first, model only when the rules find nothing: 25/30 (83%), but that combination was chosen after seeing the result, so treat it as optimistic.
 The first run (5 epochs, learning rate 3e-5) scored 77% but was undertrained; the second used settings chosen from the training loss, not from
-the test score, and we report both. The model's probabilities are flat (about 0.3), so its confidence number is not meaningful.
+the test score, and we report both. The model's probabilities are flat (about 0.3), so its confidence number is not meaningful, and the fixed rule "trust the model at 0.5 or more" never fires: switching the model on with that rule would give the same answers as the rules. Using it needs a different combination rule or a longer training run.
 
 **Models we compared and did not use:** BanglishBERT (non-commercial licence; the team chose MuRIL), multilingual-E5, LaBSE, XLM-R, mDeBERTa zero-shot
 (see `docs/MODEL_COMPARISON.md`), and LightGBM for the impact ranker (needs real labels).
@@ -215,8 +217,8 @@ the test score, and we report both. The model's probabilities are flat (about 0.
 | **Three database layouts** | Merging A's and C's work broke the API at startup (20 test errors) | One shared database, a compatibility layer, 10 safeguard tests, a "schema freeze" rule |
 | **Reports alone ranked a flood above a real leak** | Role 3 alone scored scenario B's DHN-003 at 0.42 above GUL-014 at 0.32 | Fusion corrects it using Role 1 (night flow rising in GUL, flat in DHN) |
 | **Old reports kept a repaired area looking bad** (scenario E) | Complaints from before the repair still counted | Role 3 ignores reports sent before a completed repair |
-| **Role 1 could see the future** | A bug let it read rows dated after the data clock | The fusion now passes the clock to Role 1 (found by the edge tests, fixed with A) |
-| **Role 2 crashed on a pressure event with no value** | Found by the edge tests | Fixed by A, named in the evidence |
+| **Role 1 could see the future** | A bug let it read rows dated after the data clock | The fusion now passes the clock to Role 1 (found by the edge tests, fixed with Roza) |
+| **Role 2 crashed on a pressure event with no value** | Found by the edge tests | Fixed by Roza, named in the evidence |
 | **Hidden bugs** | A 132-test edge-case suite with dummy data | Found and fixed 8 robustness bugs |
 | **Report floods were over-certain** | 13 of the 86 simulated report floods were above 0.6 | Report-only cap at 0.6 with an explanation |
 | **UI and backend disagreed on case outcomes** | Closing a case from the UI could fail with a 422 error, and scenario E used a third list | One list of four outcomes, scenario E maps into it, and a test fails if the UI and backend lists ever differ |
@@ -288,11 +290,11 @@ The problem statement gives weights out of 100. Marks are for the judges to give
 
 - **All data is synthetic.** Results show the pipeline behaves as designed, not that it would be accurate on a real network.
 - **The weights are judgment defaults** with a sensitivity check, not learned values. Learning them needs confirmed field outcomes, which the case workflow now collects.
-- **The keyword rules reach about 57% on unseen wording** (weakest on Bangla script). MuRIL reaches 80% on the same test, but it is optional and not in the live system. Both the training and test texts were written by Claude, not by citizens.
+- **The keyword rules reach about 57% on unseen wording** (weakest on Bangla script). MuRIL reaches 80% on the same test, but it is optional, off by default, and not enabled in the live demo. Both the training and test texts were written by Claude, not by citizens.
 - **The load test** used mostly idle connected dashboards (about 1,200 requests per second in total), with client and servers on one laptop, and it did not include writes.
 - **Not yet done:** a full browser check of every screen, a GitHub CI run on this exact state, and a clean-machine run on Windows.
 - **No login** on the live demo, so share the link only with the people who need it. Free instances sleep and reset on restart.
-- **Bangla wording** was reviewed by one native reader (Member A) and could still improve.
+- **Bangla wording** was reviewed by one native reader (Roza) and could still improve.
 
 ---
 

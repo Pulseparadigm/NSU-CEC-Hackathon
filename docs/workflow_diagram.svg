@@ -135,11 +135,11 @@
 <text x="750.0" y="570" text-anchor="middle" font-size="14" fill="#333">docker compose up --build  |  health and readiness checks  |  JSON logs with personal data hidden  |  Prometheus metrics + Grafana  |  load test: 0 failures at 200 users</text>
 <text x="25" y="660" font-size="14" font-weight="700" fill="#333">Built by:</text>
 <rect x="110" y="646" width="22" height="22" rx="5" fill="#d8f0ed" stroke="#2a9d8f" stroke-width="2.5"/>
-<text x="140" y="662" font-size="14" fill="#333">Member A: data and signals</text>
+<text x="140" y="662" font-size="14" fill="#333">Roza (A): data and signals</text>
 <rect x="420" y="646" width="22" height="22" rx="5" fill="#dde7fb" stroke="#3b6fd4" stroke-width="2.5"/>
-<text x="450" y="662" font-size="14" fill="#333">Member B: reports, fusion, ranking</text>
+<text x="450" y="662" font-size="14" fill="#333">Sakib (B): reports, fusion, ranking</text>
 <rect x="730" y="646" width="22" height="22" rx="5" fill="#fbe6d3" stroke="#e07b2a" stroke-width="2.5"/>
-<text x="760" y="662" font-size="14" fill="#333">Member C: app and operations</text>
+<text x="760" y="662" font-size="14" fill="#333">Ayasha (C): app and operations</text>
 <rect x="1040" y="646" width="22" height="22" rx="5" fill="#f3e3f7" stroke="#9b4fb3" stroke-width="2.5"/>
 <text x="1070" y="662" font-size="14" fill="#333">Human decision</text>
 </svg>

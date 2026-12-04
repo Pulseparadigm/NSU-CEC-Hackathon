@@ -86,7 +86,7 @@ out.append(f'<text x="{W / 2}" y="{by + 52}" text-anchor="middle" font-size="14"
 # legend
 lx, ly = 25, H - 34
 out.append(f'<text x="{lx}" y="{ly + 4}" font-size="14" font-weight="700" fill="#333">Built by:</text>')
-for i, (k, name) in enumerate([("A", "Member A: data and signals"), ("B", "Member B: reports, fusion, ranking"), ("C", "Member C: app and operations"), ("H", "Human decision")]):
+for i, (k, name) in enumerate([("A", "Roza (A): data and signals"), ("B", "Sakib (B): reports, fusion, ranking"), ("C", "Ayasha (C): app and operations"), ("H", "Human decision")]):
     x = lx + 85 + i * 310
     out.append(f'<rect x="{x}" y="{ly - 10}" width="22" height="22" rx="5" fill="{COL[k][0]}" stroke="{COL[k][1]}" stroke-width="2.5"/>')
     out.append(f'<text x="{x + 30}" y="{ly + 6}" font-size="14" fill="#333">{name}</text>')
