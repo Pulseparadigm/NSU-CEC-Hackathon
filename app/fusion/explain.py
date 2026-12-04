@@ -79,7 +79,10 @@ def explanation_en(i: dict[str, Any]) -> str:
     if s.get("status") in ("stale", "offline"):
         parts.append(f"The pressure feed is {s['status']} (last live {s.get('last_live_at')}"
                      + (f", {_g(s['hours_since_live'])} h before the data clock" if s.get("hours_since_live") is not None else "")
-                     + f"); the rank is frozen at that time and confidence is capped at {_g(s['cap'])} (now {i['confidence']:.2f}).")
+                     + "); "
+                     + (f"the rank is held at its last live value ({i['priority']:.2f}, snapshot taken {s['snapshot_taken_at']}) "
+                        if s.get("held_from_snapshot") else "the rank is frozen at that time ")
+                     + f"and confidence is capped at {_g(s['cap'])} (now {i['confidence']:.2f}).")
     if i["next_step"]["text"]:
         parts.append(f"Suggested next step: {i['next_step']['text']}.")
     parts.append(f"Confidence {i['confidence']:.2f}" + ("; human review required." if i["review_required"] else "."))

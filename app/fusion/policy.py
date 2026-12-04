@@ -124,9 +124,18 @@ def _area_bn(conn: sqlite3.Connection, dma_id: str) -> str | None:
     return None
 
 
+def _load_snapshots(conn: sqlite3.Connection) -> dict[str, dict]:
+    """Last live priority per DMA, written by the API while a feed is live (table rank_snapshot). {} if absent."""
+    try:
+        return {r[0]: {"priority_score": r[1], "rank": r[2], "as_of": r[3]}
+                for r in conn.execute("SELECT dma_id, priority_score, rank, as_of FROM rank_snapshot")}
+    except sqlite3.Error:
+        return {}
+
+
 # ------------------------------------------------------------------ per-DMA decision
 def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None], as_of: str,
-               global_status: str | None = None) -> dict[str, Any]:
+               global_status: str | None = None, snapshots: dict[str, dict] | None = None) -> dict[str, Any]:
     dma_id = dma["dma_id"]
     r1, r2, r3, r4 = (roles.get(n) for n in ROLE_NAMES)
     used = [n for n in ROLE_NAMES if roles.get(n)]
@@ -289,6 +298,14 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
     else:
         priority = round(evidence * (CONSEQUENCE_MIX[0] + CONSEQUENCE_MIX[1] * consequence), 4) if active else 0.0
     # a billing artifact always keeps its meter-audit suggestion (cheap, done by a different team), even at low priority
+    # rank freeze (agreed option b): a stale / offline DMA keeps the priority it had while its feed was live
+    snap = (snapshots or {}).get(dma_id)
+    held = bool(snap) and active and not fallback and fresh in ("stale", "offline") and out_pattern != "resolved"
+    if held:
+        priority = round(float(snap["priority_score"]), 4)
+        rules.append("rank_held_from_snapshot")
+        caveats.append(f"Rank held at its last live value (priority {priority:.2f}, snapshot taken {snap['as_of']}); "
+                       "newer readings do not move it until the feed is live again.")
     actionable = active and job is not None and (priority >= ACTION_MIN_PRIORITY or out_pattern == "billing_artifact")
 
     nf, base = d1.get("night_flow_kl_h"), d1.get("night_baseline")
@@ -304,7 +321,8 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
                      "burst": rep.get("burst", {}).get("burst"), "span_minutes": rep.get("span_minutes")}
                     if r3 and rep.get("total_reports") else None),
         "sensor": {"status": fresh, "last_live_at": last_live, "hours_since_live": sensor.get("hours_since_live"),
-                   "cap": STALE_CAP if fresh == "stale" else OFFLINE_CAP if fresh == "offline" else None},
+                   "cap": STALE_CAP if fresh == "stale" else OFFLINE_CAP if fresh == "offline" else None,
+                   "held_from_snapshot": held, "snapshot_taken_at": snap["as_of"] if held else None},
         "nrw_band": r4d.get("nrw_band_kl_day"),
         "sites": [(s["type"], s["distance_m"]) for s in r4d.get("sites", [])],
         "population": r4d.get("population"),
@@ -337,10 +355,11 @@ def run(conn: sqlite3.Connection, as_of: str | None = None, disabled_roles: tupl
     as_of = as_of or get_as_of(conn)
     outputs, status = _call_roles(conn, as_of, set(disabled_roles))
     global_status = get_state(conn, "global_ingest_status")
+    snapshots = _load_snapshots(conn)
     items = []
     for d in conn.execute("SELECT dma_id, name FROM dma_master ORDER BY dma_id"):
         roles = {n: outputs[n].get(d["dma_id"]) for n in ROLE_NAMES}
-        items.append(decide_dma(conn, dict(d), roles, as_of, global_status))
+        items.append(decide_dma(conn, dict(d), roles, as_of, global_status, snapshots))
     live = sorted((i for i in items if i["active"]), key=lambda i: (-i["priority"], -i["confidence"], i["dma_id"]))
     for n, i in enumerate(live, 1):
         i["rank"] = n
