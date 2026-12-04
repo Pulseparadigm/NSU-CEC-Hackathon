@@ -178,7 +178,7 @@ def main() -> None:
 
         w("## 4. Policy options for over-certain report floods\n")
         w("These are discrete policy choices, not a numeric sweep, so rule 3 (plateau) does not apply. "
-          "The cap exists in the code as `REPORT_ONLY_CAP` and is **off** (None) until the team decides.\n")
+          "The team confirmed the cap (`REPORT_ONLY_CAP` = 0.6), so it is **on** in the code; the rows below compare the options against each other.\n")
         w("| Option | Tuning half | Held-out half | Floods under 0.5 confidence | Meets rules 1 and 2 |")
         w("|---|---|---|---|---|")
         flood_idx = [i for i, p in enumerate(P) if p.case.kind == "report_flood"]

@@ -82,6 +82,7 @@ Still open (people, not code): merge decision; B to review the edit to `tests/te
 - 2026-12-04 (b/integrate): merged A's data-signals + C's c/db-unify, applied A's review items, Role 1 rule back to 3.0, 472 tests pass; pushed to origin/b/integrated. main (PR #5) still lacks B's and A's latest work - team to merge b/integrated into main.
 
 - 2026-12-04: MuRIL fine-tuned and measured (see 03 decision log and docs/MODEL_COMPARISON.md): 80% vs rules 57% on the 30-text blind set; not wired into ranking; weights not in git. Full report: python docs/make_member_b_report.py -> docs/MemberB_Full_Report.pdf (gitignored).
+- 2026-12-04: MuRIL now wired into Role 3 (optional, off by default, no effect yet at threshold 0.5).
 
 ## Member A final status (2026-12-04, after PR #3 merged; `main` 654de29)
 - Everything from Member A is in `main`; 475 tests pass on `main`; CI green on Ubuntu, macOS, Windows + Docker.

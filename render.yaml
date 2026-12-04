@@ -1,0 +1,17 @@
+# Render blueprint: New > Blueprint, pick this repo. Or create a "Web Service" by hand with the same settings.
+# Free instances sleep when idle (first request after a pause takes about a minute) and the SQLite database is
+# rebuilt from Data_Pack on every start - fine for a demo, not for real data.
+services:
+  - type: web
+    name: nrw-command
+    runtime: docker
+    plan: free
+    branch: main            # change to b/integrated to deploy before the pull request is merged
+    healthCheckPath: /health
+    envVars:
+      - key: WEB_CONCURRENCY   # one worker: the free tier has 512 MB of RAM
+        value: "1"
+      - key: AUTOLOAD_BASELINE
+        value: "1"
+      - key: LOG_LEVEL
+        value: INFO

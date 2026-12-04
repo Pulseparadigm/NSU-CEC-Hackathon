@@ -5,7 +5,7 @@ Product spec: `context/01_PROJECT_BRIEF.md`. Technical plan: `context/03_PLAN_AN
 
 | | Member A - Data and signals | Member B - Reports, fusion, ranking | Member C - App and operations |
 |---|---|---|---|
-| Name | _fill in_ | _fill in_ | _fill in_ |
+| Name | Roza | Sakib | Ayasha |
 | Owns | `app/ingest`, `app/roles/temporal`, `app/roles/hydraulic`, `scripts/` | `app/roles/reports`, `app/ranking`, `app/fusion` | `app/api`, `app/cases`, `app/ui`, `Dockerfile`, `docker-compose.yml`, `.github/`, `docs/` |
 | Score areas | Ingest and scenarios (15) + half of Intelligence (25) | Intelligence and fusion (25) + safe wording | Operator app (20), Deploy/observe/load (15), Docs (10), Resilience UI (15) |
 
