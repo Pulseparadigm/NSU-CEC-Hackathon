@@ -78,3 +78,33 @@ Verified facts: MuRIL (Apache-2.0, ~0.95 GB) covers English and Bengali and was 
 Bengali. Both are masked language models that need fine-tuning. BanglishBERT is non-commercial (cc-by-nc-sa-4.0).
 Recommended plan: fine-tune MuRIL and XLM-R on the same labelled texts, compare them with the rules on the blind set per language (bn / banglish / en), keep one
 (or none) and keep the rules as the fallback. Drop BanglishBERT unless it is used only for Bangla text.
+
+## Result: fine-tuned MuRIL (google/muril-base-cased, Apache-2.0), measured 2026-12-04
+
+Code: `scripts/make_training_texts.py` (360 training texts, 72 per label, 120 per language, written by Claude and labelled by Claude, NOT real citizen text),
+`scripts/train_complaint_model.py` (CPU, 8 epochs, lr 5e-5, batch 16, max 64 tokens, seed 13), `scripts/eval_complaint_model.py`,
+`app/roles/reports/model_classifier.py` (lazy torch import; used only if `models/muril_complaints/` exists AND `COMPLAINT_MODEL=muril`).
+Extra packages are in `requirements-model.txt` (not in the Docker image or `requirements.txt`). **Weights (950 MB) are not in git** (GitHub's file limit is 100 MB;
+`models/` is gitignored): rebuild with `python scripts/train_complaint_model.py` (about 15 minutes on this CPU; downloads the base model into `HF_HOME`).
+Run 1 (5 epochs, lr 3e-5) under-trained (training loss 1.61 -> 1.51, i.e. still guessing); run 2's settings were chosen from the TRAINING loss, not from the test score.
+
+Blind test (30 unseen texts, never used for training or for any choice), subtype label:
+
+| Method | Right | Banglish | Bangla | English |
+|---|---|---|---|---|
+| Keyword rules | 17/30 = 57% | 6/10 | 3/10 | 8/10 |
+| Fine-tuned MuRIL alone | **24/30 = 80%** | 6/10 | 8/10 | 10/10 |
+| Hybrid (model if probability >= 0.5, else rules; fixed in advance) | 17/30 = 57% | 6/10 | 3/10 | 8/10 |
+
+Dev set (63 texts the rules were written from, reference only): rules 61/63 = 97%, MuRIL 51/63 = 81%, hybrid 61/63 = 97%.
+
+What this says, honestly:
+- On unseen wording MuRIL alone beats the rules (80% vs 57%), mainly in Bangla script (8/10 vs 3/10) and English (10/10 vs 8/10). Banglish is no better (6/10).
+- On the set the rules were written from, the rules win (97% vs 81%), as expected.
+- The hybrid never uses the model: its probabilities are all 0.30-0.34 (five classes, so 0.2 is guessing), always below the fixed 0.5 threshold. The model is **under-confident, not
+  wrong**: it needs more or better training data, not a lower threshold chosen by looking at the test set (that would tune on the test).
+- Only 30 blind texts: one text is 3.3 points, and the uncertainty on 80% is roughly +/-15 points. Training and test texts were both written by Claude, so real
+  citizen wording may be harder. Treat this as promising, not proven.
+- The model is **not wired into the ranking**. It stays optional and off; the keyword rules remain the default and the fallback.
+Next steps that would change the picture: your teammate's real labelled texts for training and a larger blind set; more epochs or data until probabilities
+separate; then fix a hybrid rule from the dev data and score it once on the blind set. XLM-R base has not been trained yet.
