@@ -42,29 +42,29 @@ BASE_PER_DAY = 3.0
 POP_REF = 40_000
 HOUR_WEIGHTS = np.array([1, 1, 3, 4, 4, 3, 2, 2, 2, 2, 2, 3, 3, 4, 4, 3, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1], float)
 
-TEMPLATES = {  # category -> language -> texts ({bn}/{en} = landmark alias)
+TEMPLATES = {  # category -> language -> texts ({bn}/{en} = landmark alias, {bn_at} = Bangla alias + "in/at" ending)
     "low_pressure": {
-        "bn": ["{bn} এ পানির চাপ কম", "{bn} এলাকায় চাপ একদম কম", "পানি খুব আস্তে আসে, {bn}"],
+        "bn": ["{bn_at} পানির চাপ কম", "{bn} এলাকায় চাপ একদম কম", "পানি খুব আস্তে আসে, {bn}"],
         "en": ["{en} e pani kom ashe", "{en} pressure khub kom", "pani aste ashe {en}"],
         "eng": ["Low pressure near {en}", "Very weak water flow at {en}", "Water pressure is low in {en}"],
     },
     "no_water": {
-        "bn": ["{bn} এ পানি নেই", "সকাল থেকে পানি নেই {bn}", "{bn} এ লাইনে পানি আসে না"],
+        "bn": ["{bn_at} পানি নেই", "সকাল থেকে পানি নেই {bn}", "{bn_at} লাইনে পানি আসে না"],
         "en": ["{en} e pani nai", "sokal theke pani nai {en}", "{en} line e pani ashe na"],
         "eng": ["No water at {en} since morning", "Water supply off in {en}", "No water in the line, {en}"],
     },
     "vague": {
-        "bn": ["{bn} এ পানির সমস্যা", "পানির সমস্যা হচ্ছে"],
+        "bn": ["{bn_at} পানির সমস্যা", "পানির সমস্যা হচ্ছে"],
         "en": ["{en} pani problem", "pani niye jhamela {en}"],
         "eng": ["Water problem in {en}", "help {en} water"],
     },
     "waterlogging": {
-        "bn": ["{bn} রাস্তায় জলাবদ্ধতা", "{bn} এ ড্রেন উপচে পড়ছে"],
+        "bn": ["{bn} রাস্তায় জলাবদ্ধতা", "{bn_at} ড্রেন উপচে পড়ছে"],
         "en": ["{en} rastay pani jome ase", "{en} e drain theke pani uthche"],
         "eng": ["Road flooded near {en}", "Drain overflowing at {en}"],
     },
     "other": {
-        "bn": ["{bn} এ বিদ্যুৎ নেই", "{bn} এ পানি ময়লা"],
+        "bn": ["{bn_at} বিদ্যুৎ নেই", "{bn_at} পানি ময়লা"],
         "en": ["{en} current nai", "{en} pani moila"],
         "eng": ["No electricity in {en}", "Dirty water at {en}"],
     },
@@ -75,6 +75,27 @@ LANG_LABEL = {"bn": "bn", "en": "mixed", "eng": "en"}  # Banglish -> "mixed"
 CHANNEL_P = {"app": 0.3, "call_center": 0.25, "social": 0.35, "ward_booth": 0.1}
 
 REPORT_COLUMNS = ("report_id", "ts", "channel", "text", "language", "landmark", "dma_id_hint", "lat", "lon", "duplicate_of")
+
+
+BN_DIGITS = set("০১২৩৪৫৬৭৮৯0123456789")
+BN_VOWEL_SIGNS = set("িীুূৃেৈোৌ")  # ending in one of these -> "তে" (ধানমন্ডিতে, পল্লবীতে)
+
+
+def bn_locative(place: str) -> str:
+    """Bangla place name + the 'in/at' ending, as people write it:
+    number -> "-এ" (ধানমন্ডি ২৭-এ), "া" -> "য়" (ঢাকায়), other vowel sign -> "তে" (পল্লবীতে),
+    consonant -> "ে" joined to it (মতিঝিলে, জনসন রোডে)."""
+    place = place.strip()
+    last = place[-1:]
+    if not last or last in BN_DIGITS or not ("\u0980" <= last <= "\u09FF"):
+        return f"{place}-এ"
+    if last == "া":
+        return place + "য়"
+    if last in BN_VOWEL_SIGNS or last in "অআইঈউঊএঐওঔ":
+        return place + "তে"
+    if last in "্ংঃঁ":
+        return f"{place}-এ"
+    return place + "ে"
 
 
 def _aliases(conn: sqlite3.Connection) -> dict[str, dict]:
@@ -99,7 +120,8 @@ def _report(rng, dma_id: str, lm: dict, ts: datetime, n: int, category: str | No
     lang = lang or _pick(rng, LANG_P)
     if text is None:
         tpl = TEMPLATES[category][lang][rng.integers(len(TEMPLATES[category][lang]))]
-        text = tpl.format(bn=lm["bn"][rng.integers(len(lm["bn"]))], en=lm["en"][rng.integers(len(lm["en"]))])
+        bn = lm["bn"][rng.integers(len(lm["bn"]))]
+        text = tpl.format(bn=bn, bn_at=bn_locative(bn), en=lm["en"][rng.integers(len(lm["en"]))])
     located = rng.random() < 0.6
     hint = dma_id if rng.random() < 0.6 else None
     return {

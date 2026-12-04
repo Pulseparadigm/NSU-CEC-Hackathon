@@ -102,3 +102,16 @@ def test_generated_language_labels_match_script():
         if lang == "en":
             assert not re.search(r"\b(pani|kom|nai|ashe|khub|sokal)\b", text), text
     assert {"bn", "mixed", "en"} <= {lang for lang, _ in rows}
+
+
+def test_bangla_place_endings():
+    from app.ingest.report_history import bn_locative
+    assert bn_locative("ধানমন্ডি") == "ধানমন্ডিতে"
+    assert bn_locative("পল্লবী") == "পল্লবীতে"
+    assert bn_locative("মতিঝিল") == "মতিঝিলে"
+    assert bn_locative("জনসন রোড") == "জনসন রোডে"
+    assert bn_locative("ধানমন্ডি ২৭") == "ধানমন্ডি ২৭-এ"
+    assert bn_locative("ঢাকা") == "ঢাকায়"
+    conn = connect(":memory:")
+    rebuild(conn)
+    assert not conn.execute("SELECT COUNT(*) FROM report_history WHERE text LIKE '% এ %'").fetchone()[0]
