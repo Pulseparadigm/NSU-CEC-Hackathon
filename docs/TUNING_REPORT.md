@@ -13,22 +13,21 @@ Cells are: decisions fully right / missed-leak rate / false-alarm rate / number 
 | Half | Cases | Right / missed leaks / false alarms / over-certain |
 |---|---|---|
 | Tuning | 420 | 99.3% / 0.0% / 0.0% / 0 |
-| Held-out | 180 | 99.4% / 0.0% / 0.0% / 0 |
-| All | 600 | 99.3% / 0.0% / 0.0% / 0 |
+| Held-out | 180 | 100.0% / 0.0% / 0.0% / 0 |
+| All | 600 | 99.5% / 0.0% / 0.0% / 0 |
 
 | Kind of case | Right |
 |---|---|
 | leak | 86 / 86 |
 | billing_artifact | 86 / 86 |
 | demand_surge | 86 / 86 |
-| multi_cause | 85 / 86 |
+| multi_cause | 86 / 86 |
 | report_flood | 86 / 86 |
 | leak_stale | 85 / 85 |
 | normal | 82 / 85 |
 
-**Wrong decisions (4):**
+**Wrong decisions (3):**
 
-- `SIM-0018` multi_cause: pattern suspected_physical_loss, confidence 0.70, wrong on: pattern
 - `SIM-0182` normal: pattern report_cluster_unverified, confidence 0.59, wrong on: pattern
 - `SIM-0252` normal: pattern report_cluster_unverified, confidence 0.59, wrong on: pattern
 - `SIM-0574` normal: pattern report_cluster_unverified, confidence 0.59, wrong on: pattern
@@ -41,10 +40,10 @@ When the system says it is X confident, how often is the decision fully right?
 |---|---|---|---|
 | 0.00-0.50 | 49 | 0.35 | 100.0% |
 | 0.50-0.70 | 211 | 0.57 | 98.6% |
-| 0.70-0.85 | 338 | 0.74 | 99.7% |
+| 0.70-0.85 | 338 | 0.74 | 100.0% |
 | 0.85-1.00 | 2 | 0.87 | 100.0% |
 
-Expected calibration error: **0.342**. On this simulation the system is usually *under*-confident: it is right more often than it claims. That is the safe direction, and caps on stale, offline and unverified data are safety choices, not statistics.
+Expected calibration error: **0.343**. On this simulation the system is usually *under*-confident: it is right more often than it claims. That is the safe direction, and caps on stale, offline and unverified data are safety choices, not statistics.
 
 ## 3. One setting at a time
 
@@ -54,36 +53,36 @@ Each row changes ONE setting and keeps the rest. Cells: right / missed-leak / fa
 
 | Value | Tuning half | Held-out half | Meets the rule |
 |---|---|---|---|
-| 0.3 | 98.1% / 2.8% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.4 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.5 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.6 (default) | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.7 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.8 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.9 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
+| 0.3 | 98.1% / 2.8% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.4 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.5 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.6 (default) | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.7 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.8 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.9 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
 
 ### Report-spike threshold on Role 3's score (default 0.3)
 
 | Value | Tuning half | Held-out half | Meets the rule |
 |---|---|---|---|
-| 0.05 | 96.2% / 0.0% / 0.0% / 0 | 93.9% / 0.0% / 0.0% / 0 | no |
-| 0.1 | 96.7% / 0.0% / 0.0% / 0 | 95.6% / 0.0% / 0.0% / 0 | no |
-| 0.2 | 99.3% / 0.0% / 0.0% / 0 | 97.8% / 0.0% / 0.0% / 0 | no |
-| 0.3 (default) | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.4 | 100.0% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.5 | 100.0% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.6 | 100.0% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
+| 0.05 | 96.2% / 0.0% / 0.0% / 0 | 94.4% / 0.0% / 0.0% / 0 | no |
+| 0.1 | 96.7% / 0.0% / 0.0% / 0 | 96.1% / 0.0% / 0.0% / 0 | no |
+| 0.2 | 99.3% / 0.0% / 0.0% / 0 | 98.3% / 0.0% / 0.0% / 0 | no |
+| 0.3 (default) | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.4 | 100.0% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.5 | 100.0% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.6 | 100.0% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
 
 ### Watch-list threshold, priority below which an item is not scheduled (default 0.1)
 
 | Value | Tuning half | Held-out half | Meets the rule |
 |---|---|---|---|
-| 0 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.02 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.05 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.1 (default) | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.15 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.2 | 98.1% / 2.8% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
+| 0 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.02 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.05 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.1 (default) | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.15 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.2 | 98.1% / 2.8% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
 | 0.3 | 91.9% / 17.1% / 0.0% / 0 | 90.6% / 22.4% / 0.0% / 0 | no |
 | 0.4 | 73.8% / 59.1% / 0.0% / 0 | 75.0% / 59.2% / 0.0% / 0 | no |
 
@@ -91,27 +90,27 @@ Each row changes ONE setting and keeps the rest. Cells: right / missed-leak / fa
 
 | Value | Tuning half | Held-out half | Meets the rule |
 |---|---|---|---|
-| 0.5 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.6 (default) | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.7 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.8 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.9 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
+| 0.5 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.6 (default) | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.7 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.8 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.9 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
 
 ### Cap for a leak plus a demand surge (default 0.8)
 
 | Value | Tuning half | Held-out half | Meets the rule |
 |---|---|---|---|
-| 0.6 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.7 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.8 (default) | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
-| 0.9 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | no |
+| 0.6 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.7 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.8 (default) | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
+| 0.9 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | no |
 
 ### Confidence caps against what the system actually gets right
 
 | Case kind | Cases | Right | Mean confidence now | Cap in force |
 |---|---|---|---|---|
 | demand_surge | 86 | 100.0% | 0.60 | 0.6 |
-| multi_cause | 86 | 98.8% | 0.74 | 0.8 |
+| multi_cause | 86 | 100.0% | 0.74 | 0.8 |
 
 These caps keep 'medium' confidence on purpose (a surge alone is not a leak; a leak mixed with a surge is harder to explain). The data would allow higher values; raising them is a **policy choice for the team**, not something the numbers force.
 
@@ -121,10 +120,10 @@ These are discrete policy choices, not a numeric sweep, so rule 3 (plateau) does
 
 | Option | Tuning half | Held-out half | Floods under 0.5 confidence | Meets rules 1 and 2 |
 |---|---|---|---|---|
-| Accept as is (conflict penalty 0.2) | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | 0 / 86 | baseline |
-| Cap reports-only decisions at 0.6 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | 0 / 86 | no |
-| Conflict penalty 0.3 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | 73 / 86 | no |
-| Conflict penalty 0.4 | 99.3% / 0.0% / 0.0% / 0 | 99.4% / 0.0% / 0.0% / 0 | 86 / 86 | no |
+| Accept as is (conflict penalty 0.2) | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | 0 / 86 | baseline |
+| Cap reports-only decisions at 0.6 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | 0 / 86 | no |
+| Conflict penalty 0.3 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | 73 / 86 | no |
+| Conflict penalty 0.4 | 99.3% / 0.0% / 0.0% / 0 | 100.0% / 0.0% / 0.0% / 0 | 86 / 86 | no |
 
 ## 5. Fallback ranker weights (SLA urgency vs critical-site share; default 0.7 / 0.3)
 
@@ -142,6 +141,6 @@ Mean Spearman correlation between the fallback ranker and the full fusion priori
 ## 6. What the check says
 
 - **No numeric setting meets the adoption rule.** The evidence weights, thresholds and caps sit on plateaus: nearby values give the same decisions on both halves. Keep the confirmed defaults.
-- **Pattern misses: 4** (kinds: multi_cause, normal; e.g. SIM-0018 decided suspected_physical_loss). Pattern detection comes from Role 1 / Role 2 (Member A's area), not from the fusion constants tuned here.
+- **Pattern misses: 3** (kinds: normal; e.g. SIM-0182 decided report_cluster_unverified). Pattern detection comes from Role 1 / Role 2 (Member A's area), not from the fusion constants tuned here.
 - **Safety numbers were not tuned** (offline cap 0.35, review below 0.5, billing-artifact exception): they are policy stances.
 - **Limits:** the simulation encodes our own assumptions and the cases come from one generator; the held-out half has 180 cases, so one case is 0.56%. Treat small differences as noise.

@@ -70,3 +70,4 @@ Last updated: 2026-12-04 (by Claude, session 2 - Member C workstream). Newest en
 
 - 2026-12-04: 12 lexicon words + MAX_DISTANCE 5 applied (user confirmed); rules now 100% on A's 601 generated reports, 97% on B's own set. Next: model plan (MuRIL / XLM-R fine-tuning) awaiting user go-ahead and teammate's labelled texts; A to fix hydraulic NULL pressure, temporal ts>as_of, confirm field_crew (docs/FOR_MEMBER_A.md).
 - 2026-12-04 (branch b/integrate): pushed cap + regenerated tuning report (802f068: 99.3% right, 0 over-certain floods on 600 simulated cases). Then added the four-outcome rule, alert-time role scores and GET /outcomes (463 passed, 2 xfailed); committed locally, NOT pushed yet.
+- 2026-12-04 (branch b/integrate): Role 1 NEW_BILLED_RISE_SD 3.0 -> 2.0 (SIM-0018 fixed), tuning report regenerated, 464 passed. Committed locally; push held until the user has read A's comments on PR #1 (token cannot read PR comments).

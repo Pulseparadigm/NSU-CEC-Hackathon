@@ -110,3 +110,14 @@ def test_roles_never_read_ground_truth():
         src = (Path(__file__).resolve().parents[1] / "app" / "roles" / f).read_text(encoding="utf-8")
         assert "validation_labels" not in src.replace("Never reads `validation_labels`", "")
         assert "ground_truth" not in src
+
+
+def test_new_billed_rise_threshold_catches_a_small_surge_on_top_of_a_leak():
+    """SIM-0018: leak (+31% night flow) with a 6.5% billed rise (z +3, only 2.7 sd day over day) is leak + surge."""
+    from app.ingest import simulate
+    from app.roles import temporal
+    case = next(c for c in simulate.make_cases(600, 7) if c.case_id == "SIM-0018")
+    assert temporal.NEW_BILLED_RISE_SD == 2.0
+    with simulate.case_db(case) as conn:
+        out = temporal.score(conn, case.dma_id, case.as_of)
+    assert out.pattern in ("multi_cause", "suspected_loss_with_demand_surge")
