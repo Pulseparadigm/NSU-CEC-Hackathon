@@ -187,7 +187,7 @@ review below 0.5, the billing-artifact exception) stay policy and are not tuned.
 | Role 4 | Multi-criteria scoring | Live |
 | Fusion | Transparent rule policy with caps | Live |
 | Explanations | **Templates over stored numbers** (no free-text language model, so it cannot invent a reading) | Live |
-| **Fine-tuned `google/muril-base-cased`** (Apache-2.0) | Complaint classifier, 5 labels | **Optional and off by default**: the code is wired into Role 3, but the live demo does not enable it (no weights on the server) |
+| **Fine-tuned `google/muril-base-cased`** (Apache-2.0) | Complaint classifier, 5 labels | **On by default when the trained weights are present, with the keyword rules as the fallback**: wired into Role 3 as a second opinion (it uses its label only when it is at least 50% sure). The weights are not in git or in the Docker/Render image, so the live demo runs on the keyword rules. At the 50% threshold it changes no result yet (its probabilities are about 0.3) |
 
 **Why no large language model:** the problem statement says explanations must cite stored evidence and not invent readings. A template can do this
 by construction, runs on CPU, and is fast.
@@ -290,7 +290,7 @@ The problem statement gives weights out of 100. Marks are for the judges to give
 
 - **All data is synthetic.** Results show the pipeline behaves as designed, not that it would be accurate on a real network.
 - **The weights are judgment defaults** with a sensitivity check, not learned values. Learning them needs confirmed field outcomes, which the case workflow now collects.
-- **The keyword rules reach about 57% on unseen wording** (weakest on Bangla script). MuRIL reaches 80% on the same test, but it is optional, off by default, and not enabled in the live demo. Both the training and test texts were written by Claude, not by citizens.
+- **The keyword rules reach about 57% on unseen wording** (weakest on Bangla script). MuRIL reaches 80% on the same test, but it is a second opinion that is on by default only where the weights exist (not in the live demo, which uses the rules), and it changes no ranking result yet. Both the training and test texts were written by Claude, not by citizens.
 - **The load test** used mostly idle connected dashboards (about 1,200 requests per second in total), with client and servers on one laptop, and it did not include writes.
 - **Not yet done:** a full browser check of every screen, a GitHub CI run on this exact state, and a clean-machine run on Windows.
 - **No login** on the live demo, so share the link only with the people who need it. Free instances sleep and reset on restart.
