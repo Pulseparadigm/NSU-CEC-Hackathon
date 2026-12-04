@@ -57,3 +57,10 @@ handle English. Their cards do not mention romanized Bangla, so this is a hypoth
 Possible design if it holds: use the existing language detector to **route** each report - Bangla / Banglish text to
 the csebuetnlp model, English text to the rules or an E5 model. Cost: these models need fine-tuning (more labelled
 texts than the 63 we have) and their licence is non-commercial (cc-by-nc-sa-4.0).
+
+## BanglishBERT details (verified 2026-12-04, asked by Member B)
+- `csebuetnlp/banglishbert`: weights `pytorch_model.bin` 442,558,687 bytes (~0.44 GB); about 110 M parameters (ELECTRA discriminator).
+- Card says it was pretrained "on large amounts of Bengali and English corpora" (so it is meant to be bilingual); romanized Bangla (Banglish) is **not mentioned**.
+- Pretrained checkpoint for fine-tuning; licence cc-by-nc-sa-4.0 (non-commercial).
+- The card says the authors' **normalization step is required** before tokenizing (separate normalizer package; install + offline availability in Docker not yet checked).
+- CPU speed per report: not measured.
