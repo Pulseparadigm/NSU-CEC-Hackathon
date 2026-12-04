@@ -320,7 +320,7 @@ async function renderCasePanel() {
     <div class="form" style="margin-top:8px">
       <label>Reason / notes<input id="actReason" maxlength="1000" placeholder="required for escalate"></label>
       <label>Send to (for assign)<select id="actAssignee"><option value="">-</option>${crewOpts}</select></label>
-      <label>Resolution code (for resolve)<select id="actResolution"><option value="">-</option><option>leak_repaired</option><option>no_leak_found</option><option>billing_artifact_confirmed</option><option>meter_fault</option><option>duplicate_reports</option></select></label>
+      <label>Field outcome (required to resolve)<select id="actResolution"><option value="">-</option><option value="leak_confirmed">leak confirmed</option><option value="no_leak_found">no leak found</option><option value="billing_error">billing error</option><option value="false_alarm">false alarm</option></select></label>
     </div>
     <div class="actions">${acts || `<span class="muted small">no further actions</span>`}</div>
     <h3>Audit trail</h3>

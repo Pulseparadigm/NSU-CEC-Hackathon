@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from app.api.timeutil import utcnow_iso
 from app.cases.audit import write_audit
-from app.contracts import Case, CaseCreate, CaseTransition
+from app.contracts import CASE_OUTCOMES, Case, CaseCreate, CaseTransition
 from app.db import bump_data_version, get_as_of
 
 # action -> (allowed from-statuses, to-status)
@@ -108,6 +108,8 @@ def transition(conn: sqlite3.Connection, case_id: str, req: CaseTransition) -> d
     need = REQUIRES.get(req.action)
     if need and not getattr(req, need):
         raise CaseError(422, f"action {req.action} requires {need}")
+    if req.action == "resolve" and req.resolution_code not in CASE_OUTCOMES:
+        raise CaseError(422, f"resolution_code must be one of: {', '.join(CASE_OUTCOMES)}")
     updates: dict[str, Any] = {"status": dst, "updated_at": utcnow_iso()}
     for f in ("assignee", "owner", "next_step", "resolution_code"):
         if getattr(req, f):
@@ -120,3 +122,33 @@ def transition(conn: sqlite3.Connection, case_id: str, req: CaseTransition) -> d
     bump_data_version(conn)
     conn.commit()
     return get_case(conn, case_id)
+
+
+OUTCOME_COLUMNS = ["case_id", "dma_id", "outcome", "alerted_as_of", "pattern", "priority_score", "confidence",
+                   "temporal_score", "hydraulic_score", "reports_score", "impact_score", "policy_version",
+                   "resolved_at"]
+
+
+def outcome_rows(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """One labelled row per resolved/closed case: what the roles said at alert time + the confirmed outcome."""
+    out = []
+    for r in conn.execute("SELECT * FROM cases WHERE resolution_code IS NOT NULL AND status IN ('resolved','closed') "
+                          "ORDER BY case_id"):
+        snap = json.loads(r["snapshot"] or "{}")
+        roles = snap.get("role_scores", {})
+        out.append({"case_id": r["case_id"], "dma_id": r["dma_id"], "outcome": r["resolution_code"],
+                    "alerted_as_of": snap.get("as_of"), "pattern": snap.get("pattern"),
+                    "priority_score": snap.get("priority_score"), "confidence": snap.get("confidence"),
+                    **{f"{k}_score": (roles.get(k) or {}).get("score") for k in ("temporal", "hydraulic", "reports", "impact")},
+                    "policy_version": snap.get("policy_version"), "resolved_at": r["updated_at"]})
+    return out
+
+
+def outcomes_csv(rows: list[dict[str, Any]]) -> str:
+    import csv
+    import io
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=OUTCOME_COLUMNS, lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+    return buf.getvalue()
