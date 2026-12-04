@@ -37,6 +37,20 @@ The pack has 4 days for 3 DMAs and 1 day for the other 5. That is too short to c
   - DMA-UTT-011, 2025-11-20: flag `estimated`. DMA-MDP-019, 2025-11-22: flag `interpolated`.
 - **Reproducible:** a fixed random seed per DMA (from the generator version and DMA ID), so every machine produces the same rows.
 
+## 2b. Citizen-report history (generated)
+- `app/ingest/report_history.py` (`report_history_v1`) writes about 600 synthetic background reports (2025-11-04 to 11-27) into the table `report_history`. They are **not** put in the live `reports` table, so old background reports never reach the queue or the 24-hour "current reports" window.
+- **Rate:** reports per day follow a Poisson distribution, 3 × population / 40 000 (about 1 every 8 hours for an average DMA), with more reports in the local morning and evening.
+- **Mix:** low pressure 45 %, no water 25 %, vague 15 %, waterlogging 10 %, other 5 %. Bangla, Banglish and English are all included; 60 % of reports have coordinates near the DMA.
+- **Injected clusters** (labels in `validation_labels`):
+  - MOT-012, 10–11 Nov: 9 complaints during its generated leak (a corroborated cluster);
+  - UTT-011, 20 Nov: 7 social posts in 25 minutes, mostly copies, with flat metrics (a viral false alarm).
+- `normal_report_rate(conn, dma_id)` returns the **median** daily count ÷ 24, so cluster days do not inflate it. It replaces Role 3's fixed placeholder of 1 per 6 hours; the values range from about 1 per 24 hours (MOT-012) to 1 per 5 hours (MDP-007).
+
+## 2c. Simulated cases (for checking and tuning fusion)
+- `app/ingest/simulate.py` (`simulate_v1`) builds labelled cases on 2025-12-02 for DMAs with a clean history: leak, billing artifact, demand surge, leak + surge, report flood with flat metrics, leak with a stale or offline feed, and normal. Magnitudes are random within stated ranges, so some cases are hard.
+- Each case runs on a fresh in-memory copy of the baseline. **Labels stay in Python and are never written to the database.** `split()` gives a tuning set and a holdout set; new fusion weights should only be adopted if they are also better on the holdout set.
+- Role 1 check (`python scripts/simulate_cases.py`, 140 cases): 139 correct. The miss is a leak with a very small same-day demand surge. This check found and fixed one gap: a surge that starts on the same day as a leak was reported as a leak only.
+
 ## 3. Data clock and scenarios
 The data is from December 2025, so "stale" is judged against a **data clock** (`as_of` in `app_state`), not the computer's clock. Loading the baseline sets it to the latest event (2025-12-01T16:14Z). Each scenario replay moves it forward, never backwards, so B and C can be replayed together on one baseline.
 
@@ -96,6 +110,7 @@ python -m app.ingest --scenario B C       # ... then replay scenarios
 python -m app.ingest --export-history     # write data/generated/dma_metrics_history.csv
 python scripts/show_signals.py --scenario C --evidence
 python scripts/holdout_selftest.py
+python scripts/simulate_cases.py
 python -m pytest -q
 ```
 The API (`python run.py`) calls the same functions automatically: `GET /version` shows `"ingest": "app.ingest"`.
