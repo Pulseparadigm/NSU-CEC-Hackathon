@@ -20,9 +20,7 @@ Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "P
 - PDF rendering to PNG works here via PyMuPDF (`import pymupdf`), output to `.tmp/pages/` - use it to visually check generated PDFs.
 
 ## Docker (installed 2026-12-04)
-- Docker Desktop 4.101 / Engine 29.10.1 / Compose 5.8.1. Program in `D:\Dockerpp`, data (vhdx) in `D:\Docker\data`. Not on the Windows PATH: prepend `D:\Dockerppesourcesin` per command (PowerShell: `$env:Path = "D:\Dockerppesourcesin;$env:Path"`). Docker Desktop must be running. `hello-world` verified.
-esourcesin` per command (PowerShell: `$env:Path = "D:\Dockerpp
-esourcesin;$env:Path"`). Docker Desktop must be running. `hello-world` verified.
+- Docker Desktop 4.101 / Engine 29.10.1 / Compose 5.8.1. Program in `D:\Docker\app`, data (vhdx) in `D:\Docker\data`. Not on the Windows PATH: prepend `D:\Docker\app\resources\bin` per command (PowerShell: `$env:Path = "D:\Docker\app\resources\bin;$env:Path"`). Docker Desktop must be running. `hello-world` verified.
 - Team split + timeline: `docs/TEAM_PLAN.md` (3 members: A data+signals, B reports+fusion+ranking, C app+ops).
 
 ## Open questions for the user
