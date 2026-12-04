@@ -11,7 +11,7 @@ import unicodedata
 from datetime import datetime, timedelta
 from typing import Any
 
-BN_STATUS = "draft: Bangla wording pending review by a Bangla reader"
+BN_STATUS = "reviewed by Member A (Bangla reader), 2026-12-04"
 _BN_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 BAND_BN = {"high": "উচ্চ", "medium": "মাঝারি", "low": "কম"}  # উচ্চ / মাঝারি / কম
 LOSS_PATTERNS = {"suspected_physical_loss", "suspected_loss_with_demand_surge"}
@@ -104,7 +104,7 @@ def alert_bn(i: dict[str, Any]) -> str | None:
     if r and r.get("total"):
         span = r.get("span_minutes") or 0
         window = (f"গত {bn_digits(max(span, 1))} মিনিটে" if span <= 90
-                  else f"গত {bn_digits(-(-span // 60))} ঘন্টায়")   # গত N মিনিটে / ঘণ্টায়
+                  else f"গত {bn_digits(-(-span // 60))} ঘণ্টায়")   # গত N মিনিটে / ঘণ্টায়
         out.append(f"{area} {window} পানির সমস্যা নিয়ে "
                    f"{bn_digits(r['total'])}টি অভিযোগ এসেছে "
                    f"({bn_digits(r['unique'])}টি ভিন্ন বার্তা)।")
@@ -112,10 +112,10 @@ def alert_bn(i: dict[str, Any]) -> str | None:
         out.append(f"{area} সম্ভাব্য সমস্যার সংকেত পাওয়া গেছে।")
 
     if p in LOSS_PATTERNS and f.get("night_pct") is not None:
-        out.append(f"{i['dma_id']} এলাকায় রাতের পানির প্রবাহ "
+        out.append(f"এখানে রাতের পানির প্রবাহ "
                    f"স্বাভাবিকের চেয়ে {bn_digits(abs(f['night_pct']))}% বেশি।")
         if p == "suspected_loss_with_demand_surge":
-            out.append("পানির চাহিদা (গরম) বাড়ার পাশাপাশি লিকের সন্দেহও আছে।")
+            out.append("গরমের কারণে পানির চাহিদা বাড়ার পাশাপাশি লিকের সন্দেহও আছে।")
     elif p == "billing_artifact":
         out.append("মিটারে খরচ বেড়েছে কিন্তু সরবরাহ অপরিবর্তিত; "
                    "এটি বিলিং ত্রুটির সম্ভাবনা, লিক নয়।")
@@ -126,7 +126,8 @@ def alert_bn(i: dict[str, Any]) -> str | None:
                    "আগে মাঠ পর্যায়ে যাচাই জরুরি।")
 
     s = f.get("sensor") or {}
-    if s.get("status") in ("stale", "offline"):
+    after_sensor = s.get("status") in ("stale", "offline")    # "তাই" (so) only makes sense right after this sentence
+    if after_sensor:
         hhmm = _local_hhmm(s.get("last_live_at"))
         if hhmm:
             out.append(f"পানির চাপ মাপার সেন্সরের তথ্য {bn_digits(hhmm)} "
@@ -134,7 +135,7 @@ def alert_bn(i: dict[str, Any]) -> str | None:
         else:
             out.append("পানির চাপ মাপার সেন্সরের তথ্য হালনাগাদ নেই।")
 
-    out.append(f"তাই এই মূল্যায়নের ওপর আস্থা {BAND_BN[_band(i['confidence'])]}।")   # তাই এই মূল্যায়নের ওপর আস্থা …
+    out.append(("তাই " if after_sensor else "") + f"এই মূল্যায়নের ওপর আস্থা {BAND_BN[_band(i['confidence'])]}।")   # তাই এই মূল্যায়নের ওপর আস্থা …
 
     steps = {"acoustic_survey": "শব্দ শনাক্তকারী যন্ত্র দিয়ে পাইপে লিক আছে কি না যাচাই করতে মাঠে দল পাঠানো",
              "meter_audit": "মিটার যাচাই করা",
@@ -143,5 +144,5 @@ def alert_bn(i: dict[str, Any]) -> str | None:
     if job in steps:
         out.append(f"পরবর্তী নিরাপদ পদক্ষেপ হলো {steps[job]}।")   # পরবর্তী নিরাপদ পদক্ষেপ হলো …
     out.append("এটি সন্দেহ মাত্র; যাচাই প্রয়োজন। "
-               "সিদ্ধান্ত মানুষ নেবেন, স্বয়ংক্রিয়ভাবে কিছু পাঠানো হয়নি।")
+               "সিদ্ধান্ত দায়িত্বপ্রাপ্ত কর্মকর্তা নেবেন, স্বয়ংক্রিয়ভাবে কিছু পাঠানো হয়নি।")
     return unicodedata.normalize("NFC", " ".join(out))

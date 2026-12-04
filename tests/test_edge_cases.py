@@ -245,7 +245,6 @@ def test_a_dma_with_no_metrics_at_all():
         check(conn, AS_OF)
 
 
-@pytest.mark.xfail(reason="Member A, app/roles/temporal.py: a metric row dated after the data clock still influences today's decision (found by this edge test; Role 1 should ignore rows with ts > as_of)", strict=True)
 def test_future_metric_rows_do_not_change_todays_decision():
     with case_db(case()) as conn:
         _, base = check(conn, AS_OF)
@@ -298,8 +297,6 @@ def test_pressure_event_and_sensor_oddities():
         check(conn, AS_OF)
 
 
-@pytest.mark.xfail(reason="Member A, app/roles/hydraulic.py: a pressure event with a NULL pressure_kpa crashes Role 2 (the schema "
-                          "requires the value, so only bypassed validation can produce it)", strict=True)
 def test_a_pressure_event_without_a_pressure_value():
     with case_db(case()) as conn:
         conn.execute("INSERT INTO pressure_events (event_id, dma_id, ts_start, ts_end, severity, pressure_kpa, sensor_id, feed_status) "

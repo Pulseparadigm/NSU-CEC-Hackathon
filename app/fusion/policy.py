@@ -44,7 +44,7 @@ ROLE_NAMES = ("temporal", "hydraulic", "reports", "impact")
 # ------------------------------------------------------------------ calling the roles safely
 def _temporal(conn, as_of, **_):
     from app.roles import temporal
-    return temporal.run(conn)
+    return temporal.run(conn, as_of)
 
 
 def _hydraulic(conn, as_of, **_):

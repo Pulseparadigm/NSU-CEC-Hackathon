@@ -75,7 +75,7 @@ def test_alert_for_billing_artifact_says_not_a_leak_and_meter_check():
 
 def test_alert_for_leak_with_demand_surge_names_both_causes():
     a = queue(("D",))[MDP7]["alert_bn"]
-    assert "চাহিদা (গরম)" in a and "লিকের সন্দেহ" in a
+    assert "গরমের কারণে পানির চাহিদা" in a and "লিকের সন্দেহ" in a
 
 
 def test_quiet_and_closed_dmas_have_no_alert():
@@ -156,4 +156,4 @@ def test_safe_wording_in_both_languages(sc):
 
 
 def test_the_draft_status_of_the_bangla_wording_is_recorded():
-    assert "pending review" in explain.BN_STATUS
+    assert "reviewed by Member A" in explain.BN_STATUS

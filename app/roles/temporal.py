@@ -35,7 +35,7 @@ MIN_BASELINE_DAYS = 14
 EXCLUDE_FROM_BASELINE = {"billing_batch", "stale", "estimated", "interpolated"}
 CUSUM_K, CUSUM_H = 0.5, 5.0          # in robust-sd units
 CUSUM_WINDOW_DAYS = 14
-NEW_BILLED_RISE_SD = 2.0             # a 'new' billed rise = day-over-day jump of at least this many robust sd (leak + surge test)
+NEW_BILLED_RISE_SD = 3.0             # a 'new' billed rise = day-over-day jump of at least this many robust sd (leak + surge test)
 LIVE_HOURS, OFFLINE_HOURS = 48, 96   # age of the latest observation vs the data clock
 
 
