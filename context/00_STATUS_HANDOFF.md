@@ -19,12 +19,17 @@ Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "P
 - **Cross-platform (Windows/macOS/Linux)** - see "CROSS-PLATFORM REQUIREMENT" in `03_PLAN_AND_DECISIONS.md`. `docs/make_summary.py` is already path-independent.
 - PDF rendering to PNG works here via PyMuPDF (`import pymupdf`), output to `.tmp/pages/` - use it to visually check generated PDFs.
 
+## Docker (installed 2026-12-04)
+- Docker Desktop 4.101 / Engine 29.10.1 / Compose 5.8.1, program in `D:\Dockerpp`, data (vhdx) in `D:\Docker\data`. Not on the Windows PATH: prepend `D:\Dockerppesourcesin` per command (PowerShell: `$env:Path = "D:\Dockerppesourcesin;$env:Path"`). Docker Desktop must be running. `hello-world` verified.
+- Team split + timeline: `docs/TEAM_PLAN.md` (3 members: A data+signals, B reports+fusion+ranking, C app+ops).
+
 ## Open questions for the user
-- **Docker must be installed by the user** (needs admin; I won't install it). Docker Desktop keeps its disk image on C: by default, which conflicts with the D:-only rule. Fix: install, then Settings > Resources > Advanced > *Disk image location* = a folder on D: (WSL2 backend: or `wsl --export/--import` docker-desktop-data to D:). Alternative: Docker Engine inside a WSL distro placed on D:. Waiting for the user's choice/confirmation.
+- Team member names for `docs/TEAM_PLAN.md` (placeholders A/B/C).
+- Git history still contains the zip/PDF files pushed earlier; purge needs a force-push (user has not decided).
 - Team size / do teammates need to run it? UI language (English UI + Bangla alert sample is the default plan).
 
 ## Gotchas
-- Windows + Git Bash; no `gh`, no Docker, no Node, no poppler (cannot render PDFs to images; extract text with pypdf).
+- Windows + Git Bash; no `gh`, no Node, no poppler (cannot render PDFs to images; extract text with pypdf).
 - Claude Code's own temp/task-output files go to C: and cannot be redirected from inside a session.
 - The harness working directory can drift (it moved into Data_Pack/samples after a `cd`); use absolute paths.
 - `Data_Pack/` is original input - do not modify. `__MACOSX/` and `Data_Pack.zip` are junk from the download.
