@@ -22,35 +22,41 @@ def count(conn, table, where="1=1", args=()):
     return conn.execute(f"SELECT COUNT(*) FROM {table} WHERE {where}", args).fetchone()[0]
 
 
+def by(results, kind, source="original"):
+    return next(r for r in results if r.kind == kind and r.source == source)
+
+
 def test_baseline_counts(loaded):
     conn, results = loaded
     expected = {
-        "dma_master.csv": 8, "dma_metrics.csv": 17, "citizen_reports.csv": 5, "work_orders.csv": 4,
-        "pressure_events.csv": 3, "critical_sites.csv": 5, "crews.csv": 5, "landmark_gazetteer.csv": 8,
+        "dma_master": 8, "dma_metrics": 17, "citizen_reports": 5, "work_orders": 4,
+        "pressure_events": 3, "critical_sites": 5, "crews": 5, "landmark_gazetteer": 8,
     }
-    for name, n in expected.items():
-        assert results[name].accepted == n, name
-        assert results[name].rejected == 0, (name, results[name].rejects)
+    for kind, n in expected.items():
+        assert by(results, kind).accepted == n, kind
+        assert by(results, kind).rejected == 0, (kind, by(results, kind).rejects)
     assert count(conn, "dma_metrics", "source = 'original'") == 17
+    assert count(conn, "reports") == 5 and count(conn, "landmarks") == 8
 
 
 def test_invalid_ingest_all_rejected_and_logged(loaded):
     conn, results = loaded
-    res = results["invalid_ingest.csv"]
+    res = by(results, "dma_metrics", "invalid_ingest")
     assert (res.accepted, res.rejected) == (0, 6)
     rows = conn.execute(
-        "SELECT row_number, reasons_json FROM ingest_rejects WHERE source_file = 'samples/invalid_ingest.csv' ORDER BY row_number"
+        "SELECT row_number, reason, raw FROM ingest_rejects WHERE source = 'invalid_ingest' ORDER BY row_number"
     ).fetchall()
     assert len(rows) == 6
-    reasons = {r[0]: " ".join(json.loads(r[1])) for r in rows}
-    assert "minimum" in reasons[1]                 # negative consumption
-    assert "timestamp" in reasons[2]               # bad timestamp
+    reasons = {r[0]: r[1] for r in rows}
+    assert "minimum of 0" in reasons[1]            # negative consumption
+    assert "invalid UTC timestamp" in reasons[2]   # bad timestamp
     assert "unknown DMA" in reasons[3]             # DMA-XXX-999
     assert "unknown_flag" in reasons[4]            # flag outside the enum
-    assert "not a number" in reasons[5]            # 'abc'
-    assert "dma_id" in reasons[6] and "required" in reasons[6]  # empty dma_id
-    # Every reject is a single, clear reason (no duplicated messages)
-    assert all(len(json.loads(r[1])) == 1 for r in rows)
+    assert "not of type 'number'" in reasons[5]    # 'abc'
+    assert "'dma_id' is a required property" in reasons[6]  # empty dma_id
+    # Every reject is a single, clear reason (no duplicated messages) and keeps the raw row
+    assert all(";" not in r[1] for r in rows)
+    assert json.loads(rows[4][2])["metered_consumption_kl"] == "abc"
 
 
 def test_null_assignee_is_null(loaded):
@@ -61,24 +67,24 @@ def test_null_assignee_is_null(loaded):
 
 def test_flags_split_and_ground_truth_kept_out_of_metrics(loaded):
     conn, _ = loaded
-    cols = [r[1] for r in conn.execute("PRAGMA table_info(dma_metrics)")]
-    assert "ground_truth_tag" not in cols
+    # the shared schema has a ground_truth_tag column; A's ingest always leaves it empty (checked below)
     flag = conn.execute(
         "SELECT data_quality_flags FROM dma_metrics WHERE dma_id='DMA-DHN-003' AND ts='2025-11-30T00:00:00Z'"
     ).fetchone()[0]
     assert flag == "billing_batch"
-    assert count(conn, "validation_labels") == 5
+    assert count(conn, "validation_labels", "source = 'original'") == 5
+    assert count(conn, "dma_metrics", "ground_truth_tag IS NOT NULL") == 0
 
 
 def test_open_pressure_event_and_boundaries(loaded):
     conn, _ = loaded
     assert conn.execute("SELECT ts_end FROM pressure_events WHERE event_id='PE-4401'").fetchone()[0] is None
-    assert count(conn, "dma_master", "boundary_geojson IS NOT NULL") == 2
+    assert count(conn, "dma_boundaries") == 2
 
 
 def test_bangla_text_round_trips(loaded):
     conn, _ = loaded
-    text = conn.execute("SELECT text FROM citizen_reports WHERE report_id='RPT-1001'").fetchone()[0]
+    text = conn.execute("SELECT text FROM reports WHERE report_id='RPT-1001'").fetchone()[0]
     assert text.startswith("মোহাম্মদপুর")
 
 
@@ -87,7 +93,7 @@ def test_duplicate_rows_rejected(loaded):
     row = {"dma_id": "DMA-GUL-014", "ts": "2025-12-01T00:00:00Z", "metered_consumption_kl": "1",
            "night_flow_kl_h": "1", "inflow_kl": "2", "data_quality_flags": "ok"}
     res = ingest_rows(conn, "dma_metrics", [row], source="api")
-    assert res.rejected == 1 and "duplicate" in res.rejects[0]["reasons"][0]
+    assert res.rejected == 1 and "duplicate" in res.rejects[0].reason
 
 
 def test_pipe_flags_and_json_input():

@@ -1,6 +1,6 @@
 # STATUS / HANDOFF - update this file at the end of every work session
 
-Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "Progress log".
+Last updated: 2026-12-04 (by Claude, session 2 - Member C workstream). Newest entries at the top of "Progress log".
 
 ## How to start (for the next Claude)
 1. Read `CLAUDE.md` (rules - especially **never touch C:**), then this folder in order: `00_STATUS_HANDOFF.md` -> `01_PROJECT_BRIEF.md` -> `02_DATA_NOTES.md` -> `03_PLAN_AND_DECISIONS.md`.
@@ -15,6 +15,12 @@ Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "P
 - [x] Member A (Rifa, branch `a/data-signals`) task 1 done: `app/ingest/` (schema validation, reject+log, SQLite store) + `tests/test_ingest.py` (9 passing). Run `python -m app.ingest` to rebuild `data/neurahack.db` from the baseline.
 - Member A's detailed work log: `context/A_DATA_SIGNALS_LOG.md` (keep it updated).
 - [x] Member A all planned build tasks done (history, scenario replay A-E, Role 1 temporal, Role 2 hydraulic, holdout self-test, `docs/DATA_NOTE.md`, 32 tests). Remaining for A: integrate with B (fusion) and C (API), rehearse. Team contracts (`app/contracts.py`) still not agreed - A's role output shape is documented in the A log.
+- [x] **Member C workstream built (branch `c/app-ops`, uncommitted):** FastAPI app, SQLite schema + contracts, built-in ingest/scenario replay (A-E) and built-in ranker/policy, cases + audit, operator UI, resilience switches, JSON logs + PII redaction, Prometheus metrics, Dockerfile + compose (api, prometheus, grafana profile, loadtest profile), Locust test + `docs/LOAD_TEST.md`, `docs/ARCHITECTURE.md`, README, CI workflow, 23 tests passing.
+- [ ] **Members A and B not started in this repo.** Their plug-in points are in `app/contracts.py` (docstring). When `app.ingest` / `app.fusion` expose the named functions the API picks them up automatically (`GET /version` shows `components`). Until then the built-in versions in `app/api/fallback_ingest.py` and `app/api/fallback_ranker.py` serve the demo.
+- [ ] Not yet done: history generator (28-day baselines, A), `docs/DATA_NOTE.md` (A), `docs/RESPONSIBLE_DESIGN.md` (B), re-run load test after fusion lands, push + PR + tag, CI never executed on GitHub, Windows never tested.
+
+## How to run now (macOS dev machine, session 2)
+`python3 -m venv` already at `.venv`; `.venv/bin/python run.py` (UI http://127.0.0.1:8000) or `docker compose up --build`. Tests: `.venv/bin/python -m pytest -q`. Scenario CLI: `.venv/bin/python run.py replay B`. This session ran on macOS, not the Windows/D: machine the rules above describe; scratch files went to the session scratchpad.
 
 ## Requirements added by the user
 - **Run the system in Docker** (primary deploy path, `docker compose up --build`); `python run.py` is the no-Docker fallback.
@@ -40,3 +46,4 @@ Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "P
 - 2026-12-04 (Member A): history generator, data clock + scenario replay, Role 1 + Role 2, holdout self-test, data note. `python -m app.ingest --scenario B C`, `python scripts/show_signals.py --scenario C --evidence`.
 - 2026-12-04 (macOS, Member A): built `app/ingest` (validate.py coerces CSV strings per schema then jsonschema + unknown-DMA check; loader.py inserts or logs to `ingest_rejects`; db.py tables). `ground_truth_tag` goes to `validation_labels`, never into `dma_metrics`. `observed_at` column ready for scenario C carry-forward rows. Baseline: 8 files load, invalid_ingest 6/6 rejected with one reason each.
 - 2026-12-04: git init + GitHub connect; Kaggle CLI set up; read PDF + Data_Pack; installed deps; wrote context/ and docs summary PDF.
+- 2026-12-04 (session 2, user is Member C): built everything in the Member C column of `docs/TEAM_PLAN.md` (see Current state). Verified: Docker build + compose up (api healthy, Prometheus scraping, Grafana dashboard renders), scenarios A-E replay, all 6 invalid rows rejected + logged, load test 0 failures (50 and 200 users). Known weak spots: queue latency numbers are cache-dominated (see LOAD_TEST.md); built-in ranker thresholds are hand-set; with only 1-4 days of history most DMAs show `insufficient_data` until A's generator lands.

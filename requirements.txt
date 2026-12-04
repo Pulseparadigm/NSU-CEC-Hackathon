@@ -1,20 +1,15 @@
-fastapi
-uvicorn[standard]
-pydantic>=2
-pandas
-numpy
-scikit-learn
-scipy
-statsmodels
-jsonschema
-python-multipart
-prometheus-client
-httpx
-pytest
-locust
-shapely
-pypdf
-reportlab
-kaggle
-six
-pymupdf
+# Runtime dependencies (pinned). Used by the Docker image and `python run.py`.
+# Dev/test/tooling extras: requirements-dev.txt
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+pydantic==2.14.4
+python-multipart==0.0.34
+jsonschema==4.26.0
+prometheus-client==0.26.0
+# intelligence roles (Members A/B)
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.9.1
+scipy==1.18.1
+statsmodels==0.15.0
+shapely==2.2.0

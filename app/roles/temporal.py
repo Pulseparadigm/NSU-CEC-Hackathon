@@ -6,8 +6,11 @@ absolute levels, never other DMAs):
   - CUSUM on night flow: a sustained upward shift, with the day it started
   - billing-artifact test: billed up, inflow flat, apparent loss negative (or billing_batch flag)
   - demand-surge test: billed AND inflow up together, night flow and apparent loss flat
-Output follows the team role shape {dma_id, role, score, evidence[], freshness, confidence, as_of}
-plus `pattern` and `details` (numbers the explanation templates can quote).
+Two entry points:
+  assess_dma(conn, dma_id, as_of) -> dict  (rich: + `pattern`, `details` numbers for explanations)
+  score(conn, dma_id, as_of)      -> app.contracts.RoleOutput (shared contract)
+Patterns use the shared names: suspected_physical_loss, billing_artifact, demand_surge,
+multi_cause (loss + surge), watch, normal, insufficient_data.
 
 Never reads `validation_labels` (ground truth). Wording stays at "suspected / unusual".
 """
@@ -20,7 +23,8 @@ from datetime import timedelta
 from statistics import median
 from typing import Any
 
-from app.ingest.db import get_state
+from app.contracts import Evidence, RoleOutput
+from app.db import get_as_of
 from app.ingest.validate import parse_ts
 
 ROLE = "temporal"
@@ -76,7 +80,7 @@ def _fmt_z(z: float | None) -> str:
 
 
 def data_clock(conn: sqlite3.Connection) -> str:
-    as_of = get_state(conn, "as_of")
+    as_of = get_as_of(conn)
     if as_of:
         return as_of
     return conn.execute("SELECT MAX(ts) FROM dma_metrics").fetchone()[0]
@@ -89,7 +93,7 @@ def assess_dma(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) 
         "SELECT * FROM dma_metrics WHERE dma_id = ? AND ts <= ? ORDER BY ts, id", (dma_id, as_of)
     ).fetchall()
     out: dict[str, Any] = {"dma_id": dma_id, "role": ROLE, "version": VERSION, "as_of": as_of,
-                           "score": 0.0, "pattern": "no_data", "evidence": [], "freshness": "offline",
+                           "score": 0.0, "pattern": "insufficient_data", "evidence": [], "freshness": "offline",
                            "confidence": 0.0, "details": {}}
     if not rows:
         out["evidence"].append({"code": "no_metrics", "text": "No metric rows for this DMA up to the data clock."})
@@ -118,7 +122,7 @@ def assess_dma(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) 
                    "they are carried forward, not new readings.", "value": round(age_h, 1)})
 
     if len(base) < 3:
-        out.update(pattern="insufficient_history", freshness=freshness, confidence=0.1, evidence=ev + [
+        out.update(pattern="insufficient_data", freshness=freshness, confidence=0.1, evidence=ev + [
             {"code": "short_history", "text": f"Only {len(base)} clean baseline days; no own-baseline test possible."}])
         return out
 
@@ -166,7 +170,7 @@ def assess_dma(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) 
 
     leak = not artifact and ((z_night or 0) >= 3 or ((z_loss or 0) >= 3 and (z_in or 0) >= 2) or cusum_active)
     if leak and surge:
-        pattern = "suspected_loss_with_demand_surge"
+        pattern = "multi_cause"
     elif leak:
         pattern = "suspected_physical_loss"
     elif artifact:
@@ -247,3 +251,19 @@ def run(conn: sqlite3.Connection, as_of: str | None = None) -> list[dict[str, An
     as_of = as_of or data_clock(conn)
     dmas = [r[0] for r in conn.execute("SELECT dma_id FROM dma_master ORDER BY dma_id")]
     return sorted((assess_dma(conn, d, as_of) for d in dmas), key=lambda o: -o["score"])
+
+
+def to_role_output(o: dict[str, Any]) -> RoleOutput:
+    """Rich role dict -> shared contract model (evidence text goes to `note`)."""
+    ev = [Evidence(label=e["code"].replace("_", " ").capitalize(), value=e.get("value"), note=e.get("text"),
+                   source=e.get("source")) for e in o["evidence"]]
+    pattern = "normal" if o.get("pattern") == "watch" else o.get("pattern")
+    status = "no_data" if o.get("pattern") == "insufficient_data" else "ok"
+    return RoleOutput(dma_id=o["dma_id"], role=o["role"], score=min(1.0, max(0.0, o["score"])), evidence=ev,
+                      freshness=o["freshness"], confidence=min(1.0, max(0.0, o["confidence"])), as_of=o["as_of"],
+                      pattern=pattern, status=status)
+
+
+def score(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) -> RoleOutput:
+    """Contract entry point for fusion: Role 1 output for one DMA."""
+    return to_role_output(assess_dma(conn, dma_id, as_of))

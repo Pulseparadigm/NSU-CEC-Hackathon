@@ -7,7 +7,8 @@
 __MACOSX/
 *.zip
 *.pdf
+data/*.db*
+data/queue_snapshot.*
 __pycache__/
+*.pyc
 .pytest_cache/
-data/*.db
-data/*.db-journal
