@@ -9,8 +9,9 @@ absolute levels, never other DMAs):
 Two entry points:
   assess_dma(conn, dma_id, as_of) -> dict  (rich: + `pattern`, `details` numbers for explanations)
   score(conn, dma_id, as_of)      -> app.contracts.RoleOutput (shared contract)
-Patterns use the shared names: suspected_physical_loss, billing_artifact, demand_surge,
-multi_cause (loss + surge), watch, normal, insufficient_data.
+Patterns: suspected_physical_loss, billing_artifact, demand_surge, suspected_loss_with_demand_surge
+(Member B's fusion reads this name; score() reports it as the shared name multi_cause), watch, normal,
+insufficient_data.
 
 Never reads `validation_labels` (ground truth). Wording stays at "suspected / unusual".
 """
@@ -159,6 +160,8 @@ def assess_dma(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) 
     prev = next((r for r in reversed(daily) if parse_ts(r["ts"]).date() < cur_day), None)
     surge_vs_base = (z_met or 0) >= 2.5 and (z_in or 0) >= 2.5 and abs(z_loss or 0) < 2.5 and (z_night or 0) < 2.5
     surge_dod = False
+    billed_jump_today = prev is None or (
+        cur["metered_consumption_kl"] - prev["metered_consumption_kl"] >= 3 * metered.sd)
     if prev is not None and None not in (_loss(prev), _loss(cur), cur["inflow_kl"], prev["inflow_kl"]):
         d_met = cur["metered_consumption_kl"] - prev["metered_consumption_kl"]
         d_in = cur["inflow_kl"] - prev["inflow_kl"]
@@ -166,11 +169,14 @@ def assess_dma(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) 
         d_night = cur["night_flow_kl_h"] - prev["night_flow_kl_h"]
         surge_dod = (d_met >= 3 * metered.sd and d_in >= 3 * metered.sd and abs(d_loss) < 3 * loss.sd
                      and abs(d_night) < 2 * night.sd)
-    surge = (surge_vs_base or surge_dod) and not artifact
-
     leak = not artifact and ((z_night or 0) >= 3 or ((z_loss or 0) >= 3 and (z_in or 0) >= 2) or cusum_active)
+    # With a leak, loss and night flow are up anyway, so the surge test above cannot pass. Billed
+    # consumption itself rising (with inflow) is the surge sign then: a leak alone leaves billed flat.
+    # Only a NEW rise counts (billed already high since an earlier surge day is not a new surge).
+    surge_with_loss = leak and (z_met or 0) >= 2.5 and (z_in or 0) >= 2.5 and billed_jump_today
+    surge = (surge_vs_base or surge_dod or surge_with_loss) and not artifact
     if leak and surge:
-        pattern = "multi_cause"
+        pattern = "suspected_loss_with_demand_surge"  # shared contract name: multi_cause (see to_role_output)
     elif leak:
         pattern = "suspected_physical_loss"
     elif artifact:
@@ -257,7 +263,7 @@ def to_role_output(o: dict[str, Any]) -> RoleOutput:
     """Rich role dict -> shared contract model (evidence text goes to `note`)."""
     ev = [Evidence(label=e["code"].replace("_", " ").capitalize(), value=e.get("value"), note=e.get("text"),
                    source=e.get("source")) for e in o["evidence"]]
-    pattern = "normal" if o.get("pattern") == "watch" else o.get("pattern")
+    pattern = {"watch": "normal", "suspected_loss_with_demand_surge": "multi_cause"}.get(o.get("pattern"), o.get("pattern"))
     status = "no_data" if o.get("pattern") == "insufficient_data" else "ok"
     return RoleOutput(dma_id=o["dma_id"], role=o["role"], score=min(1.0, max(0.0, o["score"])), evidence=ev,
                       freshness=o["freshness"], confidence=min(1.0, max(0.0, o["confidence"])), as_of=o["as_of"],

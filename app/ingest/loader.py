@@ -200,7 +200,14 @@ def load_baseline(conn: sqlite3.Connection, data_dir: str | Path | None = None, 
         reports.append(IngestReport(kind="dma_boundaries", accepted=n))
     reports.append(ingest_csv(conn, samples / INVALID_FILE, "dma_metrics", source="invalid_ingest"))
     if history:
+        from .report_history import generate_report_history
+
         reports.append(generate_history(conn))
+        rh = generate_report_history(conn)
+        reports.append(IngestReport(kind="report_history", source="generated", accepted=rh["accepted"],
+                                    rejected=rh["rejected"],
+                                    notes=[f"{rh['version']}: background citizen reports in table report_history "
+                                           f"({rh['clusters']} injected clusters); not in the live reports table"]))
     clock = advance_clock(conn, baseline_clock(conn))
     set_state(conn, "baseline_as_of", clock)
     set_state(conn, "global_ingest_status", "ok")

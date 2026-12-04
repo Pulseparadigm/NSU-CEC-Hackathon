@@ -68,7 +68,9 @@ def test_scenario_c_stale_caps_confidence():
 
 
 def test_scenario_d_multi_cause():
-    assert t(build("D"), "DMA-MDP-007")["pattern"] == "multi_cause"
+    c = build("D")
+    assert t(c, "DMA-MDP-007")["pattern"] == "suspected_loss_with_demand_surge"  # name fusion (Member B) reads
+    assert temporal.score(c, "DMA-MDP-007").pattern == "multi_cause"           # shared contract name
 
 
 def test_scenario_e_gul_drops():
