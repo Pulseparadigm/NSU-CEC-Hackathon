@@ -230,7 +230,7 @@ def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, C
                            "and are not counted."})
     return {"dma_id": dma_id, "role": ROLE, "version": VERSION, "as_of": as_of, "score": round(score, 3),
             "evidence": ev, "freshness": freshness, "confidence": conf,
-            "details": {"total_reports": n_total, "reports_before_repair": before_repair, "unique_messages": n_unique, "echo_ratio": echo,
+            "details": {"total_reports": n_total, "span_minutes": span_min, "reports_before_repair": before_repair, "unique_messages": n_unique, "echo_ratio": echo,
                         "supply_reports": len(supply), "supply_issues": len(issues), "issues": issues,
                         "severity": dict(sev), "unclear_reports": len(unclear), "unclear_reasons": dict(unclear_why),
                         "channels": channels, "social_share": round(social, 3), "burst": bst,

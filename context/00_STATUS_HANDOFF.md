@@ -50,3 +50,4 @@ Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "P
 ## Branch layout on the dev machine (Member B)
 - `b/reports-cleaning` (local) = what is pushed to origin/b/reports-cleaning: A + B work, no CI file. Work and push from here.
 - `b/with-c-merge` (local ONLY, never push): same plus Member C's branch merged, used to test the real API. Pushing it fails because the GitHub token has no `workflow` scope and C's branch contains .github/workflows/ci.yml. To push merges through GitHub use a pull request on the website, or give the token the workflow permission.
+- 2026-12-04 (branch b/reports-cleaning): Task 5 done (app/fusion/explain.py, tests/test_explain.py, adapter fills explanation_en + alert_bn), docs/RESPONSIBLE_DESIGN.md, docs/ROLES_EVIDENCE.md (generated). Full suite 240 passed. Pending: Bangla review of explain.py wording; C's DB unification; snapshot rank freeze; tuning; BanglishBERT after labelled texts.
