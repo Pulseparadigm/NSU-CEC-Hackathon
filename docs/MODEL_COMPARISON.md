@@ -50,3 +50,10 @@ so 94% is optimistic; expect lower on a blind set.
 ## Which ones can run WITHOUT training data
 - Ready to use as they are: `multilingual-e5-small/base`, `LaBSE`, `bge-m3` (embeddings compared with example phrases) and the `mDeBERTa` zero-shot classifier.
 - Would need fine-tuning (we have about 63 labels, not enough): `XLM-R`, `MuRIL`, `BanglaBERT`, `BanglishBERT`.
+
+## Observation from Member B (own experience, NOT verified by Claude)
+The `csebuetnlp` models (BanglaBERT family) handle Banglish better than the general multilingual models, but they cannot
+handle English. Their cards do not mention romanized Bangla, so this is a hypothesis to test on the blind set.
+Possible design if it holds: use the existing language detector to **route** each report - Bangla / Banglish text to
+the csebuetnlp model, English text to the rules or an E5 model. Cost: these models need fine-tuning (more labelled
+texts than the 63 we have) and their licence is non-commercial (cc-by-nc-sa-4.0).
