@@ -68,7 +68,9 @@ def test_scenario_c_stale_caps_confidence():
 
 
 def test_scenario_d_multi_cause():
-    assert t(build("D"), "DMA-MDP-007")["pattern"] == "suspected_loss_with_demand_surge"
+    c = build("D")
+    assert t(c, "DMA-MDP-007")["pattern"] == "suspected_loss_with_demand_surge"  # name fusion (Member B) reads
+    assert temporal.score(c, "DMA-MDP-007").pattern == "multi_cause"           # shared contract name
 
 
 def test_scenario_e_gul_drops():
@@ -92,6 +94,14 @@ def test_unassigned_wo_shown_as_unassigned(base):
 def test_holdout_selftest():
     report = run_selftest(build())
     assert report["passed"], report
+
+
+def test_score_returns_shared_contract(base):
+    from app.contracts import RoleOutput
+    for mod in (temporal, hydraulic):
+        out = mod.score(base, "DMA-GUL-014")
+        assert isinstance(out, RoleOutput) and out.role == mod.ROLE and 0 <= out.score <= 1
+        assert out.evidence and out.evidence[0].note
 
 
 def test_roles_never_read_ground_truth():

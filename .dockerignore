@@ -1,0 +1,16 @@
+.git
+.venv
+.env
+.tmp
+.cache
+.claude*
+data/*.db*
+data/queue_snapshot.*
+__pycache__
+**/__pycache__
+*.pyc
+*.zip
+*.pdf
+context
+docs/loadtest
+.pytest_cache

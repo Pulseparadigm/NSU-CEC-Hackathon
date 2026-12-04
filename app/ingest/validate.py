@@ -12,6 +12,7 @@ import json
 import math
 from datetime import datetime, timezone
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Iterable
 
 from jsonschema import Draft202012Validator
@@ -56,16 +57,23 @@ def parse_ts(value: str) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
-@lru_cache(maxsize=None)
 def load_schema(kind: str) -> dict:
-    path = paths.schemas_dir() / f"{kind}.schema.json"
-    with path.open(encoding="utf-8") as fh:
+    return _load_schema(str(paths.schemas_dir()), kind)
+
+
+@lru_cache(maxsize=None)
+def _load_schema(folder: str, kind: str) -> dict:
+    with (Path(folder) / f"{kind}.schema.json").open(encoding="utf-8") as fh:
         return json.load(fh)
 
 
-@lru_cache(maxsize=None)
 def _validator(kind: str) -> Draft202012Validator:
-    return Draft202012Validator(load_schema(kind))
+    return _cached_validator(str(paths.schemas_dir()), kind)
+
+
+@lru_cache(maxsize=None)
+def _cached_validator(folder: str, kind: str) -> Draft202012Validator:
+    return Draft202012Validator(_load_schema(folder, kind))
 
 
 def _types(prop: dict) -> list[str]:
@@ -95,17 +103,17 @@ def _coerce(name: str, raw: Any, prop: dict) -> Any:
         try:
             num = float(raw)
         except (TypeError, ValueError):
-            raise ValueError(f"{raw!r} is not an integer") from None
+            raise ValueError(f"{raw!r} is not of type 'integer'") from None
         if not num.is_integer():
-            raise ValueError(f"{raw!r} is not an integer")
+            raise ValueError(f"{raw!r} is not of type 'integer'")
         return int(num)
     if "number" in types:
         if isinstance(raw, bool):
-            raise ValueError(f"{raw!r} is not a number")
+            raise ValueError(f"{raw!r} is not of type 'number'")
         try:
             num = float(raw)
         except (TypeError, ValueError):
-            raise ValueError(f"{raw!r} is not a number") from None
+            raise ValueError(f"{raw!r} is not of type 'number'") from None
         if math.isnan(num) or math.isinf(num):
             raise ValueError(f"{raw!r} is not a finite number")
         return num
@@ -114,7 +122,7 @@ def _coerce(name: str, raw: Any, prop: dict) -> Any:
         try:
             return format_ts(parse_ts(value))
         except ValueError:
-            raise ValueError(f"{value!r} is not a valid UTC timestamp") from None
+            raise ValueError(f"invalid UTC timestamp {value!r}") from None
     return value
 
 
@@ -154,7 +162,7 @@ def validate_row(
         if err.validator == "required":
             missing = err.message.split("'")[1] if "'" in err.message else err.message
             if missing not in failed:
-                reasons.append(f"{missing}: required field is empty or missing")
+                reasons.append(f"{missing}: '{missing}' is a required property (empty or missing)")
         elif err.validator == "enum":
             reasons.append(f"{field}: {err.instance!r} is not one of {err.validator_value}")
         else:

@@ -1,23 +1,30 @@
 """Where the input data and the SQLite file live.
 
-Both are overridable with env vars so Docker and `python run.py` share one code path:
-  DATA_DIR  - folder that holds `samples/`, `scenarios/`, `schemas/` (default: <repo>/Data_Pack)
-  DB_PATH   - SQLite file (default: <repo>/data/neurahack.db)
+Defaults come from the app settings (`app.config.get_settings()`: env vars DATA_DIR, DB_PATH,
+relative to the project root), so the API, Docker, `python run.py` and the ingest CLI all use
+the same files. `use_data_dir()` lets a caller (the API passes `data_dir` explicitly) override it.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from app.config import PROJECT_ROOT, get_settings
+
+ROOT = PROJECT_ROOT
+_override: Path | None = None
+
+
+def use_data_dir(path: str | Path | None) -> None:
+    global _override
+    _override = Path(path) if path is not None else None
 
 
 def data_dir() -> Path:
-    return Path(os.environ.get("DATA_DIR") or ROOT / "Data_Pack")
+    return _override or get_settings().data_dir
 
 
 def db_path() -> Path:
-    return Path(os.environ.get("DB_PATH") or ROOT / "data" / "neurahack.db")
+    return get_settings().db_path
 
 
 def schemas_dir() -> Path:
