@@ -14,6 +14,7 @@ Never reads ground truth. Wording stays at "suspected / needs verification / unu
 """
 from __future__ import annotations
 
+import math
 import sqlite3
 from typing import Any, Callable
 
@@ -32,6 +33,8 @@ REVIEW_BELOW = 0.5
 REPORT_SPIKE_SCORE = 0.3                  # Role 3 score from which reports count as a 'spike' for the conflict rule
 DEMAND_ONLY_CAP = 0.6                     # 'medium' confidence for a demand surge without a loss
 LOSS_AND_DEMAND_CAP = 0.8                 # 'medium-high' for a leak mixed with a demand surge
+REPORT_ONLY_CAP = 0.6                      # confirmed by user: citizen reports alone (no support from Roles 1-2) never exceed this confidence
+FALLBACK_WEIGHTS = (0.7, 0.3)                # (SLA urgency, critical-site share) of the fallback ranker
 ACTION_MIN_PRIORITY = 0.1                 # below this an item stays on the watch list
 
 LOSS_PATTERNS = {"suspected_physical_loss", "suspected_loss_with_demand_surge"}
@@ -41,7 +44,7 @@ ROLE_NAMES = ("temporal", "hydraulic", "reports", "impact")
 # ------------------------------------------------------------------ calling the roles safely
 def _temporal(conn, as_of, **_):
     from app.roles import temporal
-    return temporal.run(conn)
+    return temporal.run(conn, as_of)
 
 
 def _hydraulic(conn, as_of, **_):
@@ -97,7 +100,7 @@ def _fallback_priority(conn, dma_id: str, as_of: str) -> float:
         sla_s = 0.2 if sla is None else 1.0 if sla <= 24 else 0.8 if sla <= 48 else 0.5 if sla <= 72 else 0.2
         urgency = max(urgency, sla_s)
     sites = conn.execute("SELECT COUNT(*) FROM critical_sites WHERE dma_id = ?", (dma_id,)).fetchone()[0]
-    return round(0.7 * urgency + 0.3 * min(1.0, sites / 2), 3)
+    return round(FALLBACK_WEIGHTS[0] * urgency + FALLBACK_WEIGHTS[1] * min(1.0, sites / 2), 3)
 
 
 def _closed_after_repair(conn, dma_id: str, as_of: str) -> dict | None:
@@ -112,9 +115,37 @@ def _open_wo(conn, dma_id: str) -> int:
                         "('closed','resolved','cancelled')", (dma_id,)).fetchone()[0]
 
 
+def _area_bn(conn: sqlite3.Connection, dma_id: str) -> str | None:
+    """First Bangla alias of the DMA's landmark in the gazetteer (stored data, e.g. বেড়িবাঁধ), if any."""
+    try:
+        for row in conn.execute("SELECT aliases FROM landmark_gazetteer WHERE dma_id = ?", (dma_id,)):
+            for alias in row[0].split("|"):
+                if any("ঀ" <= ch <= "৿" for ch in alias):
+                    return alias.strip()
+    except sqlite3.Error:
+        pass
+    return None
+
+
+def _load_snapshots(conn: sqlite3.Connection) -> dict[str, dict]:
+    """Last live priority per DMA, written by the API while a feed is live (table rank_snapshot). {} if absent."""
+    out: dict[str, dict] = {}
+    try:
+        for r in conn.execute("SELECT dma_id, priority_score, rank, as_of FROM rank_snapshot"):
+            try:
+                value = float(r[1])
+            except (TypeError, ValueError):
+                continue                                # not a number: ignore this snapshot
+            if math.isfinite(value):
+                out[r[0]] = {"priority_score": max(0.0, min(1.0, value)), "rank": r[2], "as_of": r[3]}
+    except sqlite3.Error:
+        return {}
+    return out
+
+
 # ------------------------------------------------------------------ per-DMA decision
 def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None], as_of: str,
-               global_status: str | None = None) -> dict[str, Any]:
+               global_status: str | None = None, snapshots: dict[str, dict] | None = None) -> dict[str, Any]:
     dma_id = dma["dma_id"]
     r1, r2, r3, r4 = (roles.get(n) for n in ROLE_NAMES)
     used = [n for n in ROLE_NAMES if roles.get(n)]
@@ -269,6 +300,11 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
     if global_status == "degraded":
         caveats.append("Platform ingest is in degraded mode.")
 
+    if out_pattern == "report_driven_suspicion" and REPORT_ONLY_CAP is not None:
+        if conf > REPORT_ONLY_CAP:
+            caveats.append(f"Confidence capped at {REPORT_ONLY_CAP}: only citizen reports support this, "
+                           "and the meters and sensors show nothing unusual. Verify in the field first.")
+        conf = min(conf, REPORT_ONLY_CAP)
     conf = round(_clamp(conf, 0.1, 0.95), 2)
     if conf < REVIEW_BELOW:
         review.append(f"confidence {conf} is below {REVIEW_BELOW}")
@@ -277,7 +313,37 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
     else:
         priority = round(evidence * (CONSEQUENCE_MIX[0] + CONSEQUENCE_MIX[1] * consequence), 4) if active else 0.0
     # a billing artifact always keeps its meter-audit suggestion (cheap, done by a different team), even at low priority
+    # rank freeze (agreed option b): a stale / offline DMA keeps the priority it had while its feed was live
+    snap = (snapshots or {}).get(dma_id)
+    held = bool(snap) and active and not fallback and fresh in ("stale", "offline") and out_pattern != "resolved"
+    if held:
+        priority = round(float(snap["priority_score"]), 4)
+        rules.append("rank_held_from_snapshot")
+        caveats.append(f"Rank held at its last live value (priority {priority:.2f}, snapshot taken {snap['as_of']}); "
+                       "newer readings do not move it until the feed is live again.")
     actionable = active and job is not None and (priority >= ACTION_MIN_PRIORITY or out_pattern == "billing_artifact")
+
+    nf, base = d1.get("night_flow_kl_h"), d1.get("night_baseline")
+    r4d = (r4 or {}).get("details", {})
+    facts = {
+        "area_bn": _area_bn(conn, dma_id), "dma_name": dma.get("name"),
+        "night_flow_kl_h": nf, "night_baseline": base,
+        "night_pct": round((nf / base - 1) * 100) if nf and base else None,
+        "excess_loss_kl_day": d1.get("excess_loss_kl_day"), "apparent_loss_kl": d1.get("apparent_loss_kl"),
+        "reports": ({"total": rep.get("total_reports"), "unique": rep.get("unique_messages"),
+                     "echo_ratio": rep.get("echo_ratio"), "supply_issues": rep.get("supply_issues"),
+                     "unclear": rep.get("unclear_reports"), "severity": rep.get("severity", {}),
+                     "burst": rep.get("burst", {}).get("burst"), "span_minutes": rep.get("span_minutes")}
+                    if r3 and rep.get("total_reports") else None),
+        "sensor": {"status": fresh, "last_live_at": last_live, "hours_since_live": sensor.get("hours_since_live"),
+                   "cap": STALE_CAP if fresh == "stale" else OFFLINE_CAP if fresh == "offline" else None,
+                   "held_from_snapshot": held, "snapshot_taken_at": snap["as_of"] if held else None},
+        "nrw_band": r4d.get("nrw_band_kl_day"),
+        "sites": [(s["type"], s["distance_m"]) for s in r4d.get("sites", [])],
+        "population": r4d.get("population"),
+        "work_orders": [(w["wo_id"], w["age_days"], w["sla_hours_left"]) for w in
+                        (r2["details"].get("open_work_orders", []) if r2 else [])],
+    }
 
     return {"dma_id": dma_id, "name": dma.get("name"), "priority": round(priority, 4), "evidence_score": round(evidence, 4),
             "consequence": round(consequence, 4), "confidence": conf, "review_required": bool(review),
@@ -293,7 +359,7 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
                           if roles.get(n) else None) for n in ROLE_NAMES},
             "factor_parts": {"evidence_weights": {n: round(w[n] / tot, 4) for n in w} if tot else {},
                              "role_scores": {n: roles[n]["score"] for n in w}, "consequence_mix": CONSEQUENCE_MIX},
-            "evidence": ev_lines, "policy_version": POLICY_VERSION, "as_of": as_of}
+            "evidence": ev_lines, "facts": facts, "policy_version": POLICY_VERSION, "as_of": as_of}
 
 
 # ------------------------------------------------------------------ whole platform
@@ -304,10 +370,11 @@ def run(conn: sqlite3.Connection, as_of: str | None = None, disabled_roles: tupl
     as_of = as_of or get_as_of(conn)
     outputs, status = _call_roles(conn, as_of, set(disabled_roles))
     global_status = get_state(conn, "global_ingest_status")
+    snapshots = _load_snapshots(conn)
     items = []
     for d in conn.execute("SELECT dma_id, name FROM dma_master ORDER BY dma_id"):
         roles = {n: outputs[n].get(d["dma_id"]) for n in ROLE_NAMES}
-        items.append(decide_dma(conn, dict(d), roles, as_of, global_status))
+        items.append(decide_dma(conn, dict(d), roles, as_of, global_status, snapshots))
     live = sorted((i for i in items if i["active"]), key=lambda i: (-i["priority"], -i["confidence"], i["dma_id"]))
     for n, i in enumerate(live, 1):
         i["rank"] = n

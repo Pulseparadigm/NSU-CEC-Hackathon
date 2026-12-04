@@ -62,6 +62,8 @@ def _sites(conn: sqlite3.Connection, dma_id: str, centroid: tuple[float, float],
             ref.append((f"report issue {i['issue_id']}", tuple(i["center"])))
     found, score = [], 0.0
     for s in conn.execute("SELECT site_id, name, site_type, lat, lon FROM critical_sites WHERE dma_id = ?", (dma_id,)):
+        if s["lat"] is None or s["lon"] is None:
+            continue                                   # a site without coordinates cannot be placed
         dist, near = min((haversine_m(s["lat"], s["lon"], p[0], p[1]), name) for name, p in ref)
         if dist <= SITE_RADIUS_M:
             w = SITE_WEIGHTS.get(s["site_type"], 0.3)

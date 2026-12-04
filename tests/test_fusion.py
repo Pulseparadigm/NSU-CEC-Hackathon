@@ -96,6 +96,18 @@ def test_scenario_b_is_verification_first_and_not_over_certain():
     assert d["priority"] < items[GUL]["priority"] and d["priority"] < items[MDP7]["priority"]
 
 
+def test_scenario_b_confidence_is_capped_at_0_6_and_says_why():
+    _, items = world(("B",))
+    d = items[DHN]
+    assert d["confidence"] <= 0.6 and d["review_required"]
+    assert any("only citizen reports" in c for c in d["caveats"])
+
+
+def test_the_report_cap_does_not_apply_when_meters_show_a_real_leak():
+    _, items = world(("B",))
+    assert items[GUL]["pattern"] != "report_driven_suspicion" and items[GUL]["confidence"] > 0.6
+
+
 def test_scenario_b_does_not_disturb_the_real_leaks():
     _, items = world(("B",))
     assert items[GUL]["pattern"] == "suspected_physical_loss" and not items[GUL]["review_required"]

@@ -22,7 +22,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from app.cases.audit import write_audit
-from app.contracts import IngestReport
+from app.contracts import IngestReport, case_outcome_from_work_order
 from app.db import advance_as_of, bump_data_version
 from app.db import get_as_of as _shared_get_as_of
 
@@ -177,7 +177,7 @@ def merge_work_order_update(conn: sqlite3.Connection, update: dict, source: str)
     if clean["status"] == "closed":
         for c in conn.execute("SELECT * FROM cases WHERE linked_wo_id = ? AND status != 'closed'", (clean["wo_id"],)).fetchall():
             conn.execute("UPDATE cases SET status = 'closed', resolution_code = ?, updated_at = ? WHERE case_id = ?",
-                         (clean.get("resolution_code"), clean.get("closed_at") or c["updated_at"], c["case_id"]))
+                         (case_outcome_from_work_order(clean.get("resolution_code")), clean.get("closed_at") or c["updated_at"], c["case_id"]))
             write_audit(conn, actor=f"system:{source}", entity_type="case", entity_id=c["case_id"], action="close",
                         from_status=c["status"], to_status="closed",
                         details={"reason": f"linked {clean['wo_id']} closed", **changes})

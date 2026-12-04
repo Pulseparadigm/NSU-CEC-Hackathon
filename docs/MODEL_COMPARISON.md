@@ -64,3 +64,17 @@ texts than the 63 we have) and their licence is non-commercial (cc-by-nc-sa-4.0)
 - Pretrained checkpoint for fine-tuning; licence cc-by-nc-sa-4.0 (non-commercial).
 - The card says the authors' **normalization step is required** before tokenizing (separate normalizer package; install + offline availability in Docker not yet checked).
 - CPU speed per report: not measured.
+
+## Update (2026-12-04): what we learned since, and what is recommended
+**Independent check of the keyword rules.** Member A's generated reports carry the true category of each text (written by her generator, not by Member B).
+On those 601 texts the keyword rules were right 78.2% of the time (Bangla 78.8%, Banglish 66.7%, English 92.5%), against 94% on the author-written set.
+Almost every mistake was a miss (a real complaint called "other"); seven phrasings explain all of them (slowly: আস্তে / aste; trouble: ঝামেলা / jhamela;
+drain overflowing: ড্রেন / drain / উপচে; and a multi-word place name between "help" and "water"). Adding 12 words would lift this to 99.7%, but her
+generator uses a small closed set of phrasings, so that only shows the gaps are filled; coverage of unseen real wording is what a blind set and a trained
+model are for. Area mapping from the text alone was right on 601 of 601.
+
+**Model choice (Member B's observation, not verified here):** BanglishBERT does not handle English texts well; XLM-R or MuRIL perform better.
+Verified facts: MuRIL (Apache-2.0, ~0.95 GB) covers English and Bengali and was trained on transliterated text; XLM-R base (MIT, ~1.1 GB) covers English and
+Bengali. Both are masked language models that need fine-tuning. BanglishBERT is non-commercial (cc-by-nc-sa-4.0).
+Recommended plan: fine-tune MuRIL and XLM-R on the same labelled texts, compare them with the rules on the blind set per language (bn / banglish / en), keep one
+(or none) and keep the rules as the fallback. Drop BanglishBERT unless it is used only for Bangla text.

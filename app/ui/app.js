@@ -97,8 +97,7 @@ const ACTION = {
   reopen: { label: "Reopen", title: "Reopen this case" },
 };
 const RESOLUTION = {
-  leak_repaired: "Leak found and repaired", no_leak_found: "No leak found", billing_artifact_confirmed: "Billing effect confirmed",
-  meter_fault: "Meter fault", duplicate_reports: "Repeated reports only",
+  leak_confirmed: "Leak confirmed", no_leak_found: "No leak found", billing_error: "Billing error", false_alarm: "False alarm",
 };
 const LANG = { bn: "Bangla", en: "English", banglish: "Banglish", mixed: "Mixed" };
 
