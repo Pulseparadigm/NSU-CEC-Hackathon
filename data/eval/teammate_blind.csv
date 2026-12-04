@@ -1,0 +1,31 @@
+text,language,label,note
+গতকাল রাত থেকে কলে এক ফোঁটাও পানি আসেনি,bn,no_water,written by Claude (not blind)
+"ট্যাংক খালি, সাপ্লাইয়ের লাইন বন্ধ মনে হয়",bn,no_water,written by Claude (not blind)
+"পানি আসে কিন্তু সুতার মতো সরু ধারা, বালতি ভরতে এক ঘণ্টা লাগে",bn,low_pressure,written by Claude (not blind)
+"তিনতলায় পানি ওঠেই না, চাপ এত দুর্বল",bn,low_pressure,written by Claude (not blind)
+"আমাদের এলাকায় পানি নিয়ে খুব কষ্ট হচ্ছে, কেউ দেখে না",bn,vague,written by Claude (not blind)
+ওয়াসার পানির অবস্থা খুবই খারাপ,bn,vague,written by Claude (not blind)
+এক বৃষ্টিতেই গলিতে হাঁটু পানি জমে গেছে,bn,waterlogging,written by Claude (not blind)
+ড্রেনের নোংরা পানি রাস্তায় উঠে এসেছে,bn,waterlogging,written by Claude (not blind)
+"সকাল থেকে কারেন্ট নেই, ফ্রিজের সব নষ্ট",bn,other,written by Claude (not blind); trap: electricity
+গ্যাসের চাপ এত কম যে রান্না করা যাচ্ছে না,bn,other,written by Claude (not blind); trap: gas pressure not water
+amader bashay 2 din dhore line e kono pani ashtese na,banglish,no_water,written by Claude (not blind)
+"kal theke tap e ek fota o pani nai, ki hocche?",banglish,no_water,written by Claude (not blind)
+pani ashe kintu eto dhire je moter chara uthe na,banglish,low_pressure,written by Claude (not blind)
+"pressure eto weak, 3rd floor e pani pouchay na",banglish,low_pressure,written by Claude (not blind)
+"pani niye ar parchi na, keu ekta kichu koren",banglish,vague,written by Claude (not blind)
+Mohammadpur e pani er obostha kharap,banglish,vague,written by Claude (not blind)
+brishti r por rasta puro nodi hoye geche,banglish,waterlogging,written by Claude (not blind)
+"golir mukhe drain uporchay, hata jay na",banglish,waterlogging,written by Claude (not blind)
+"net er speed eto kom, kono kaj kora jay na",banglish,other,written by Claude (not blind); trap: internet
+bill eto beshi ashche keno bujhlam na,banglish,other,written by Claude (not blind); trap: billing complaint
+Taps completely dry in our building since yesterday,en,no_water,written by Claude (not blind)
+No supply at all in Shyamoli block C today,en,no_water,written by Claude (not blind)
+"Water is just trickling out, takes forever to fill a bucket",en,low_pressure,written by Claude (not blind)
+pressure so weak the geyser wont even start,en,low_pressure,written by Claude (not blind)
+"Something wrong with the water in our area, please check",en,vague,written by Claude (not blind)
+WASA please look into our water issue,en,vague,written by Claude (not blind)
+Street flooded knee deep after the rain near the mosque,en,waterlogging,written by Claude (not blind)
+Sewer water overflowing onto the road again,en,waterlogging,written by Claude (not blind)
+Power cut again for 4 hours in Mirpur 2,en,other,written by Claude (not blind); trap: electricity
+"Lift is not working in our building, no one fixing it",en,other,written by Claude (not blind); trap: not water

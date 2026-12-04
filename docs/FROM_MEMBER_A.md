@@ -136,3 +136,26 @@ The only leak-plus-surge miss in both my 140 cases and B's 600: the surge is +6.
 
 ## 6. Coming from A
 A blind test set for Role 3 (`data/eval/teammate_blind.csv`, ~30 human-written reports, written without looking at the lexicon) so we have one honest accuracy number. Note for B: `scripts/eval_complaints.py` expects `expected_kind` / `expected_subtype`, but the guide's format is `text,language,label,note`. I'll convert when I run it.
+
+## 7. Blind test result for Role 3 (`data/eval/teammate_blind.csv`, 30 texts)
+Written by Claude for Member A **without looking at** `app/roles/reports/lexicon.py` (so not truly blind; marked
+"written by Claude" in the `note` column). 10 bn, 10 banglish, 10 en; 6 per label; 6 "other" traps.
+Scored with `app.roles.reports.lexicon.classify` on `main` 78509ee. Label mapping: no_water / low_pressure / vague ->
+kind `supply` with the same subtype; waterlogging -> `unclear/waterlogging`; other -> `unclear`, any subtype except waterlogging.
+
+**Rules: 17/30 right (57 %)** (supply vs not: 18/30). By language: en 8/10, banglish 6/10, **bn 3/10**.
+By label: other 5/6, waterlogging 5/6, low_pressure 3/6, vague 2/6, no_water 2/6.
+
+Missed (all read as `unclear/no_keyword` unless noted):
+- bn: "গতকাল রাত থেকে কলে এক ফোঁটাও পানি আসেনি", "ট্যাংক খালি, সাপ্লাইয়ের লাইন বন্ধ মনে হয়",
+  "পানি আসে কিন্তু সুতার মতো সরু ধারা…", "তিনতলায় পানি ওঠেই না, চাপ এত দুর্বল",
+  "আমাদের এলাকায় পানি নিয়ে খুব কষ্ট হচ্ছে…", "ওয়াসার পানির অবস্থা খুবই খারাপ"
+- bn false alarm: "গ্যাসের চাপ এত কম যে রান্না করা যাচ্ছে না" (gas, not water) -> `supply/low_pressure`
+- banglish: "amader bashay 2 din dhore line e kono pani ashtese na", "pani niye ar parchi na…",
+  "Mohammadpur e pani er obostha kharap", "brishti r por rasta puro nodi hoye geche"
+- en: "Taps completely dry in our building since yesterday", "Water is just trickling out…"
+
+Takeaway: the rules work on the wording they were built from (94 % on `complaint_eval.csv`) but reach **about 57 %
+on unseen wording, weakest on Bangla script**. This is the honest number to report, and the case for a small
+text model (see `docs/MODEL_COMPARISON.md`) or more lexicon phrases. Do not tune on these 30 texts: they are the
+check, not training data. A human-written blind set would be even more reliable.
