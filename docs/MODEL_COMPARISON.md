@@ -37,3 +37,16 @@ and requires a fallback if a model is unavailable.
 63 labelled texts: **94%** correct (kind and subtype); bn 89%, en 97%, banglish 93%. The 4 misses are texts built to
 need meaning, not words (E19, E24, E27, E34). **Caveat:** the rules and this test set were written by the same author,
 so 94% is optimistic; expect lower on a blind set.
+
+## More candidates (added after Member B asked about XLM-R and others; verified 2026-12-04 unless marked)
+| Model | Licence | Bengali listed? | Weight file | Type | Notes |
+|---|---|---|---|---|---|
+| `FacebookAI/xlm-roberta-base` | MIT | **yes** (93 language codes) | 1,115,567,652 bytes (~1.1 GB) | **masked language model** | needs fine-tuning for our task; we have far too few labels. The E5 models above already start from the XLM-R family and are trained for sentence similarity, so raw XLM-R adds little |
+| `BAAI/bge-m3` | MIT | language tags **not shown** on its page (multilingual support is *not verified*) | 2,271,145,830 bytes (~2.3 GB) | sentence embedding | largest embedding option; heavy for CPU and Docker |
+| `csebuetnlp/banglabert` | **cc-by-nc-sa-4.0 (non-commercial)** | Bangla only (tag `bn`) | 442,560,329 bytes (~0.44 GB) | ELECTRA discriminator, "for finetuning" | no mention of romanized Bangla (Banglish) on its card; needs fine-tuning; non-commercial licence |
+| `csebuetnlp/banglishbert` | **cc-by-nc-sa-4.0 (non-commercial)** | tags `bn`, `en` | not checked | same family, pretrained, "for finetuning" | whether it understands romanized Bangla is *not verified* |
+| `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` | MIT | **yes** (`bn` among 26 listed languages) | not checked (*size not verified*) | **zero-shot classification** | no training or seed phrases needed: it scores a text against labels such as "there is no water"; likely slower per report (one pass per label) |
+
+## Which ones can run WITHOUT training data
+- Ready to use as they are: `multilingual-e5-small/base`, `LaBSE`, `bge-m3` (embeddings compared with example phrases) and the `mDeBERTa` zero-shot classifier.
+- Would need fine-tuning (we have about 63 labels, not enough): `XLM-R`, `MuRIL`, `BanglaBERT`, `BanglishBERT`.
