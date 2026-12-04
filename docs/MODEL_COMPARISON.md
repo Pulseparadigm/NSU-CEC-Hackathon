@@ -105,6 +105,6 @@ What this says, honestly:
   wrong**: it needs more or better training data, not a lower threshold chosen by looking at the test set (that would tune on the test).
 - Only 30 blind texts: one text is 3.3 points, and the uncertainty on 80% is roughly +/-15 points. Training and test texts were both written by Claude, so real
   citizen wording may be harder. Treat this as promising, not proven.
-- The model is **not wired into the ranking**. It stays optional and off; the keyword rules remain the default and the fallback.
+- The model is **wired into Role 3 as an optional second opinion, OFF by default** (`classify_many` in `model_classifier.py`; set `COMPLAINT_MODEL=muril` and have `models/muril_complaints/`). With the pre-fixed 0.5 threshold it changes no label yet (0 of 30 blind texts reach p >= 0.5), so the ranking is identical with it on or off today. Any model error falls back to the keyword rules. Role 3's output shows which classifier ran (`details.classifier`).
 Next steps that would change the picture: your teammate's real labelled texts for training and a larger blind set; more epochs or data until probabilities
 separate; then fix a hybrid rule from the dev data and score it once on the blind set. XLM-R base has not been trained yet.

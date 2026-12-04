@@ -25,8 +25,9 @@ from datetime import timedelta
 from typing import Any
 
 from .dedup import group_messages, parse_ts
-from .lexicon import LEXICON_STATUS, classify
+from .lexicon import LEXICON_STATUS
 from .mapping import Gazetteer, haversine_m
+from .model_classifier import classify_many
 from .pipeline import CleanedReport, clean_reports
 
 ROLE = "reports"
@@ -155,7 +156,8 @@ def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, C
                    "they describe the old problem and are not counted.")
         return _empty(dma_id, as_of, why, before_repair)
 
-    cls = {r.report_id: classify(r.text_raw) for r in rs}
+    cls_list, cls_status = classify_many([r.text_raw for r in rs])
+    cls = {r.report_id: c for r, c in zip(rs, cls_list)}
     dd = group_messages(rs, all_by_id, {dma_id: gaz.place_tokens(dma_id)}, p.window_minutes, p.sim_threshold)
     n_total, n_unique = len(rs), len(dd.groups)
     echo = round(1 - n_unique / n_total, 3)
@@ -264,7 +266,7 @@ def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, C
                         "components": {"volume": round(volume, 3), "echo_factor": round(1 - 0.5 * echo, 3),
                                        "corroboration": round(corroboration, 3), "viral_factor": round(viral, 3),
                                        "supply_weight": round(W, 2), "viral_flood": viral_flood},
-                        "params": vars(p), "lexicon_status": LEXICON_STATUS}}
+                        "params": vars(p), "lexicon_status": LEXICON_STATUS, "classifier": cls_status}}
 
 
 def run(conn: sqlite3.Connection, as_of: str | None = None, p: Params = PARAMS) -> list[dict[str, Any]]:

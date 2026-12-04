@@ -11,13 +11,18 @@ Labels: no_water, low_pressure, vague, waterlogging, other.
 from __future__ import annotations
 
 import os
+import logging
 from pathlib import Path
 from typing import Sequence
+
+from .lexicon import WEIGHTS, Classification, classify
 
 ROOT = Path(__file__).resolve().parents[3]
 MODEL_DIR = Path(os.environ.get("COMPLAINT_MODEL_DIR", ROOT / "models" / "muril_complaints"))
 MAX_LEN = 64
+HYBRID_MIN_PROB = 0.5       # fixed BEFORE looking at any test result; never tuned on the blind set
 _cache: dict = {}
+log = logging.getLogger("role3.model")
 
 
 def available() -> bool:
@@ -56,3 +61,39 @@ def predict_many(texts: Sequence[str], batch: int = 32) -> list[tuple[str, float
 
 def predict(text: str) -> tuple[str, float]:
     return predict_many([text])[0]
+
+
+def _from_label(label: str, prob: float) -> Classification:
+    note = [f"model:{label} p={prob:.2f}"]
+    if label in ("no_water", "low_pressure", "vague"):
+        return Classification("supply", label, WEIGHTS[label], note)
+    return Classification("unclear", "waterlogging" if label == "waterlogging" else "no_keyword", 0.0, note)
+
+
+def classify_many(texts: Sequence[str]) -> tuple[list[Classification], dict]:
+    """Classification for each text + a small status dict.
+
+    Default (model off): exactly the keyword rules. Model on (COMPLAINT_MODEL=muril and a trained model on disk): the model's label
+    when its probability >= HYBRID_MIN_PROB, otherwise the keyword rules. Any model error falls back to the rules for the whole batch.
+    """
+    rules = [classify(t) for t in texts]
+    status = {"classifier": "rules", "model_used": 0, "model_changed": 0}
+    if not texts or not enabled():
+        return rules, status
+    try:
+        preds = predict_many(list(texts))
+    except Exception as exc:                      # a broken model must never break Role 3
+        log.warning("MuRIL classifier failed, using the keyword rules: %s", exc)
+        status["classifier"] = "rules (model failed)"
+        return rules, status
+    out: list[Classification] = []
+    for r, (label, prob) in zip(rules, preds):
+        if prob >= HYBRID_MIN_PROB:
+            m = _from_label(label, prob)
+            status["model_used"] += 1
+            status["model_changed"] += int((m.kind, m.subtype) != (r.kind, r.subtype))
+            out.append(m)
+        else:
+            out.append(r)
+    status["classifier"] = "rules + MuRIL hybrid"
+    return out, status

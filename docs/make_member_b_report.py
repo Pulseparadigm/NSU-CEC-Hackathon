@@ -254,7 +254,7 @@ S += [P("7. Problems faced and how they were handled", H1),
 # ------------------------------------------------------------------ 8
 S += [P("8. Where AI is (and is not) used", H1),
       P("The platform ranking uses <b>no trained model</b>: language detection, classification, duplicate grouping (TF-IDF) and fusion are rules or classical "
-        "statistics, which keeps every decision explainable. An optional fine-tuned MuRIL text classifier for Role 3 now exists (section 9) but is off by default and not wired into the ranking; the rules stay "
+        "statistics, which keeps every decision explainable. An optional fine-tuned MuRIL text classifier for Role 3 now exists (section 9), wired in as a second opinion but off by default; the rules stay "
         "as the fallback. Other ideas, most to least worthwhile: "
         "assignment optimisation for crews, learned calibration of confidence, a second-opinion anomaly model for Role 1 (Member A), geographic clustering "
         "of reports. LLM-written explanations were rejected as riskier than templates."),
@@ -264,7 +264,7 @@ S += [P("8. Where AI is (and is not) used", H1),
         "scripts/train_complaint_model.py, scripts/eval_complaint_model.py, app/roles/reports/model_classifier.py, data/eval/complaint_train.csv, "
         "requirements-model.txt. torch and transformers are imported lazily and are not in the Docker image, so the platform runs unchanged without them. "
         "The model is used only if the folder models/muril_complaints/ exists AND the environment variable COMPLAINT_MODEL=muril is set; "
-        "it is <b>not wired into the ranking</b> and the keyword rules remain the default and the fallback."),
+        "it is wired into Role 3 as an <b>optional second opinion, off by default</b> (classify_many in model_classifier.py; Role 3 shows which classifier ran in details.classifier). Any model error falls back to the keyword rules. With the pre-fixed 0.5 threshold it changes no label yet, so results are identical with it on or off today."),
       P("<b>Training.</b> 360 texts (72 per label, 120 each in Bangla, Banglish and English), written and labelled by Claude, not real citizens. Run 1 (5 epochs, lr 3e-5) "
         "under-trained: training loss only fell from 1.61 to 1.51 (1.61 is guessing). Run 2 (8 epochs, lr 5e-5) was chosen from the <i>training</i> loss, never from the test score."),
       table([["Blind test: 30 unseen texts", "Right", "Banglish", "Bangla script", "English"],
