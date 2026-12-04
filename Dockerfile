@@ -26,6 +26,7 @@ COPY Data_Pack ./Data_Pack
 USER app
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
-  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).status == 200 else 1)"
+  CMD python -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT', '8000'), timeout=2).status == 200 else 1)"
 
-CMD ["python", "run.py", "--host", "0.0.0.0", "--port", "8000"]
+# host and port come from the HOST / PORT environment variables (default 0.0.0.0:8000), so hosts such as Render can set PORT
+CMD ["python", "run.py"]

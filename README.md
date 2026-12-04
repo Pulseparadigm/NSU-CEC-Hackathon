@@ -66,6 +66,20 @@ python run.py replay B                                     # CLI against the loc
 4. **Open a case** on GUL-014 (owner = you, send to CREW-N1) and walk it: acknowledge, start, escalate (reason required), resolve, close. *Audit* tab shows who/when/why; **Export CSV**.
 5. **Demo & resilience** tab: switch off a role, switch fusion off (fallback ranker), or simulate a database problem (cached read-only snapshot, actions disabled).
 
+## Deploy online (Render, free tier)
+
+The repo has a `render.yaml` blueprint and a Dockerfile that honours the host's `PORT`.
+
+1. Sign in at render.com with GitHub, then **New > Blueprint** and pick this repo (or **New > Web Service**, runtime **Docker**, health check path `/health`).
+2. Branch: `main` (the blueprint says so; use `b/integrated` before the pull request is merged).
+3. Deploy. The link looks like `https://nrw-command.onrender.com` (UI at `/`, API docs at `/docs`).
+
+Things to know:
+- Free instances sleep when idle; the first request after a pause takes about a minute. Open the link once before a demo.
+- The SQLite database is rebuilt from `Data_Pack` on every start, so cases created online are lost on restart. That is fine for a demo, not for real data.
+- There is **no login**: anyone with the link can create cases or call `POST /admin/reset`. Share the link only with the people who need it. Prometheus and Grafana run only with `docker compose` locally; online you get `/metrics`, `/health` and the JSON logs.
+- All data is synthetic.
+
 ## Tests, load test, CI
 ```bash
 python -m pip install -r requirements-dev.txt
