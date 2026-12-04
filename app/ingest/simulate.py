@@ -34,6 +34,7 @@ from typing import Any, Iterator
 
 import numpy as np
 
+from .report_history import bn_locative
 from .validate import format_ts
 
 VERSION = "simulate_v1"
@@ -55,9 +56,9 @@ EXPECTED: dict[str, dict[str, Any]] = {
     "normal": {"patterns": {"normal", "watch"}, "field_crew": False, "review_required": None, "max_confidence": None},
 }
 
-FLOOD_TEXTS = [("{bn} এ পানি নেই", "bn"), ("{en} e pani nai", "mixed"),  # Banglish -> "mixed"
+FLOOD_TEXTS = [("{bn_at} পানি নেই", "bn"), ("{en} e pani nai", "mixed"),  # Banglish -> "mixed"
                ("No water at {en}", "en"),
-               ("{bn} এ চাপ একদম কম", "bn"), ("help {en} water", "en")]
+               ("{bn_at} চাপ একদম কম", "bn"), ("help {en} water", "en")]
 
 
 @dataclass
@@ -124,7 +125,7 @@ def _flood(rng, case_id: str, dma_id: str, lm: dict, n: int, start: datetime) ->
         located = rng.random() < 0.4
         rows.append({
             "report_id": rid, "ts": format_ts(start + timedelta(minutes=int(k * 30 / max(n - 1, 1)))),
-            "channel": "social" if rng.random() < 0.8 else "app", "text": tpl.format(bn=lm["bn"], en=lm["en"]),
+            "channel": "social" if rng.random() < 0.8 else "app", "text": tpl.format(bn=lm["bn"], bn_at=bn_locative(lm["bn"]), en=lm["en"]),
             "language": lang, "landmark": lm["landmark"], "dma_id_hint": dma_id if rng.random() < 0.5 else "",
             "lat": f"{lm['lat'] + rng.normal(0, 0.001):.4f}" if located else "",
             "lon": f"{lm['lon'] + rng.normal(0, 0.001):.4f}" if located else "",
