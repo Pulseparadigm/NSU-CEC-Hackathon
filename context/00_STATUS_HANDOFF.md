@@ -36,3 +36,4 @@ Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "P
 
 ## Progress log
 - 2026-12-04: git init + GitHub connect; Kaggle CLI set up; read PDF + Data_Pack; installed deps; wrote context/ and docs summary PDF.
+- 2026-12-04 (branch b/reports-cleaning, NOT committed yet): Member B Task 1 done - app/roles/reports/{normalize,language,mapping,pipeline}.py + tests/test_reports_cleaning.py (32 tests green). Run: python -m app.roles.reports.pipeline ; pytest. Next: Task 2 (dedup + burst, Role 3).
