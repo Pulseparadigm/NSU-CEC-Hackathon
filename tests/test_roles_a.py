@@ -112,15 +112,18 @@ def test_roles_never_read_ground_truth():
         assert "ground_truth" not in src
 
 
-def test_role2_survives_a_pressure_event_without_a_pressure_value():
-    """Found by Member B's edge tests: a NULL pressure_kpa (only possible if validation is bypassed) crashed Role 2."""
+def test_role2_skips_a_pressure_event_without_a_pressure_value():
+    """Found by Member B's edge tests: a NULL pressure_kpa (only possible if validation is bypassed) crashed Role 2.
+    Such an event is skipped (no reading = no evidence), and the skip is named in the evidence."""
     conn = connect(":memory:")
     rebuild(conn)
+    before = hydraulic.assess_dma(conn, "DMA-UTT-011", "2025-12-02T00:00:00Z")
     conn.execute("INSERT INTO pressure_events (event_id, dma_id, ts_start, ts_end, severity, pressure_kpa, sensor_id, feed_status)"
                  " VALUES ('P-NULL', 'DMA-UTT-011', '2025-12-01T10:00:00Z', NULL, 'high', NULL, NULL, 'live')")
     o = hydraulic.assess_dma(conn, "DMA-UTT-011", "2025-12-02T00:00:00Z")
-    assert any("pressure value missing" in e["text"] for e in o["evidence"])
-    assert 0 <= o["score"] <= 1
+    assert o["score"] == before["score"]                                   # the empty event adds nothing
+    assert all(e["event_id"] != "P-NULL" for e in o["details"]["pressure_events"])
+    assert any(e["code"] == "pressure_event_no_value" and "P-NULL" in e["text"] for e in o["evidence"])
 
 
 def test_role1_ignores_rows_after_the_clock_it_is_given():
@@ -132,3 +135,8 @@ def test_role1_ignores_rows_after_the_clock_it_is_given():
                  " VALUES ('DMA-UTT-011', '2025-12-20T00:00:00Z', 9999, 999, 9999, 'ok', 'edge')")
     after = temporal.assess_dma(conn, "DMA-UTT-011", "2025-12-01T12:00:00Z")
     assert (after["pattern"], after["score"]) == (before["pattern"], before["score"])
+    assert after["details"]["latest_ts"] <= "2025-12-01T12:00:00Z"            # the future row is never the "latest"
+    # a row dated exactly at the clock IS used (ts <= as_of)
+    conn.execute("INSERT INTO dma_metrics (dma_id, ts, metered_consumption_kl, night_flow_kl_h, inflow_kl, data_quality_flags, source)"
+                 " VALUES ('DMA-UTT-011', '2025-12-01T12:00:00Z', 400, 10, 410, 'ok', 'edge')")
+    assert temporal.assess_dma(conn, "DMA-UTT-011", "2025-12-01T12:00:00Z")["details"]["latest_ts"] == "2025-12-01T12:00:00Z"

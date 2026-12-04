@@ -73,8 +73,11 @@ def assess_dma(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) 
                    and (w["resolution_code"] or "").endswith("repaired")]
 
     # ---- pressure events
-    p_score, events = 0.0, []
+    p_score, events, no_value = 0.0, [], []
     for e in conn.execute("SELECT * FROM pressure_events WHERE dma_id = ? AND ts_start <= ? ORDER BY ts_start", (dma_id, as_of)):
+        if not isinstance(e["pressure_kpa"], (int, float)):  # no reading (NULL / text): skip, never score it
+            no_value.append(e["event_id"])
+            continue
         is_open = e["ts_end"] is None or e["ts_end"] > as_of
         hours_since_end = None if is_open else _hours(e["ts_end"], as_of)
         if not is_open and hours_since_end > RECENT_HOURS:
@@ -88,9 +91,12 @@ def assess_dma(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) 
         events.append({"event_id": e["event_id"], "severity": e["severity"], "pressure_kpa": e["pressure_kpa"],
                        "open": is_open, "ts_start": e["ts_start"], "ts_end": e["ts_end"]})
         state = f"open since {e['ts_start']}" if is_open else f"{e['ts_start']} to {e['ts_end']}"
-        kpa = f"{e['pressure_kpa']:g} kPa" if isinstance(e["pressure_kpa"], (int, float)) else "pressure value missing"
         ev.append({"code": "pressure_event", "value": e["pressure_kpa"], "severity": e["severity"],
-                   "text": f"Low-pressure event {e['event_id']} ({e['severity']}, {kpa}), {state}.{note}"})
+                   "text": f"Low-pressure event {e['event_id']} ({e['severity']}, {e['pressure_kpa']:g} kPa), {state}.{note}"})
+    if no_value:
+        ev.append({"code": "pressure_event_no_value", "value": len(no_value),
+                   "text": f"{len(no_value)} pressure event(s) without a pressure value were skipped "
+                           f"({', '.join(no_value)}); they are not scored."})
 
     # ---- open work orders
     elapsed_h = max(0.0, _hours(baseline_as_of, as_of))
