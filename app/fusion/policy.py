@@ -112,6 +112,18 @@ def _open_wo(conn, dma_id: str) -> int:
                         "('closed','resolved','cancelled')", (dma_id,)).fetchone()[0]
 
 
+def _area_bn(conn: sqlite3.Connection, dma_id: str) -> str | None:
+    """First Bangla alias of the DMA's landmark in the gazetteer (stored data, e.g. বেড়িবাঁধ), if any."""
+    try:
+        for row in conn.execute("SELECT aliases FROM landmark_gazetteer WHERE dma_id = ?", (dma_id,)):
+            for alias in row[0].split("|"):
+                if any("ঀ" <= ch <= "৿" for ch in alias):
+                    return alias.strip()
+    except sqlite3.Error:
+        pass
+    return None
+
+
 # ------------------------------------------------------------------ per-DMA decision
 def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None], as_of: str,
                global_status: str | None = None) -> dict[str, Any]:
@@ -279,6 +291,27 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
     # a billing artifact always keeps its meter-audit suggestion (cheap, done by a different team), even at low priority
     actionable = active and job is not None and (priority >= ACTION_MIN_PRIORITY or out_pattern == "billing_artifact")
 
+    nf, base = d1.get("night_flow_kl_h"), d1.get("night_baseline")
+    r4d = (r4 or {}).get("details", {})
+    facts = {
+        "area_bn": _area_bn(conn, dma_id), "dma_name": dma.get("name"),
+        "night_flow_kl_h": nf, "night_baseline": base,
+        "night_pct": round((nf / base - 1) * 100) if nf and base else None,
+        "excess_loss_kl_day": d1.get("excess_loss_kl_day"), "apparent_loss_kl": d1.get("apparent_loss_kl"),
+        "reports": ({"total": rep.get("total_reports"), "unique": rep.get("unique_messages"),
+                     "echo_ratio": rep.get("echo_ratio"), "supply_issues": rep.get("supply_issues"),
+                     "unclear": rep.get("unclear_reports"), "severity": rep.get("severity", {}),
+                     "burst": rep.get("burst", {}).get("burst"), "span_minutes": rep.get("span_minutes")}
+                    if r3 and rep.get("total_reports") else None),
+        "sensor": {"status": fresh, "last_live_at": last_live, "hours_since_live": sensor.get("hours_since_live"),
+                   "cap": STALE_CAP if fresh == "stale" else OFFLINE_CAP if fresh == "offline" else None},
+        "nrw_band": r4d.get("nrw_band_kl_day"),
+        "sites": [(s["type"], s["distance_m"]) for s in r4d.get("sites", [])],
+        "population": r4d.get("population"),
+        "work_orders": [(w["wo_id"], w["age_days"], w["sla_hours_left"]) for w in
+                        (r2["details"].get("open_work_orders", []) if r2 else [])],
+    }
+
     return {"dma_id": dma_id, "name": dma.get("name"), "priority": round(priority, 4), "evidence_score": round(evidence, 4),
             "consequence": round(consequence, 4), "confidence": conf, "review_required": bool(review),
             "review_reasons": review, "pattern": out_pattern, "narrative": narrative, "causes": causes,
@@ -293,7 +326,7 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
                           if roles.get(n) else None) for n in ROLE_NAMES},
             "factor_parts": {"evidence_weights": {n: round(w[n] / tot, 4) for n in w} if tot else {},
                              "role_scores": {n: roles[n]["score"] for n in w}, "consequence_mix": CONSEQUENCE_MIX},
-            "evidence": ev_lines, "policy_version": POLICY_VERSION, "as_of": as_of}
+            "evidence": ev_lines, "facts": facts, "policy_version": POLICY_VERSION, "as_of": as_of}
 
 
 # ------------------------------------------------------------------ whole platform
