@@ -430,7 +430,8 @@ def _alert_bn(it: QueueItem, t: dict, r: dict, as_of: Optional[str], last_live: 
     else:
         s.append("মিটারের তথ্যে অস্বাভাবিক কিছু দেখা যাচ্ছে না।")
     if r.get("total"):
-        s.append(f"গত {_bn(f'{REPORT_WINDOW_H:.0f}')} ঘণ্টায় {_bn(r['total'])}টি অভিযোগ এসেছে (আলাদা {_bn(r['unique'])}টি)।")
+        win_h = r.get("window_h", REPORT_WINDOW_H)
+        s.append(f"গত {_bn(f'{win_h:.0f}')} ঘণ্টায় {_bn(r['total'])}টি অভিযোগ এসেছে (আলাদা {_bn(r['unique'])}টি)।")
     if it.freshness in CONF_CAP:
         lag = hours_between(as_of, last_live)
         if lag:
@@ -440,6 +441,29 @@ def _alert_bn(it: QueueItem, t: dict, r: dict, as_of: Optional[str], last_live: 
     if step:
         s.append(f"পরবর্তী নিরাপদ পদক্ষেপ: {step}।")
     return " ".join(s)
+
+
+def alert_bn_for_item(it: QueueItem, as_of: Optional[str]) -> Optional[str]:
+    """Bangla public-alert sample for a queue item built by ANOTHER ranker (Member B's fusion leaves it empty).
+
+    Uses only what the item already carries: night-flow uplift and report counts are read from its evidence
+    notes, the feed gap from `rank_frozen_at`. Numbers that cannot be found are simply left out of the text."""
+    notes = {e.label: (e.value, e.note or "") for e in it.evidence}
+    t: dict = {}
+    nf = notes.get("Night flow")
+    base = re.search(r"baseline ([\d.]+)", nf[1]) if nf else None
+    if nf and nf[0] is not None and base and float(base.group(1)) > 0:
+        t["uplift"] = float(nf[0]) / float(base.group(1)) - 1.0
+    r: dict = {}
+    vol, ded = notes.get("Report volume"), notes.get("Report dedup")
+    if vol and vol[0]:
+        r["total"] = int(vol[0])
+        win = re.search(r"last (\d+) h", vol[1])
+        if win:
+            r["window_h"] = float(win.group(1))
+        uq = re.search(r"(\d+) unique messages", ded[1]) if ded else None
+        r["unique"] = int(uq.group(1)) if uq else r["total"]
+    return _alert_bn(it, t, r, as_of, it.rank_frozen_at)
 
 
 def _bn(x: Any) -> str:

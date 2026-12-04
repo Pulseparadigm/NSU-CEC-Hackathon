@@ -71,3 +71,12 @@ Last updated: 2026-12-04 (by Claude, session 2 - Member C workstream). Newest en
 - 2026-12-04: 12 lexicon words + MAX_DISTANCE 5 applied (user confirmed); rules now 100% on A's 601 generated reports, 97% on B's own set. Next: model plan (MuRIL / XLM-R fine-tuning) awaiting user go-ahead and teammate's labelled texts; A to fix hydraulic NULL pressure, temporal ts>as_of, confirm field_crew (docs/FOR_MEMBER_A.md).
 - 2026-12-04 (branch b/integrate): pushed cap + regenerated tuning report (802f068: 99.3% right, 0 over-certain floods on 600 simulated cases). Then added the four-outcome rule, alert-time role scores and GET /outcomes (463 passed, 2 xfailed); committed locally, NOT pushed yet.
 - 2026-12-04 (branch b/integrate): Role 1 NEW_BILLED_RISE_SD 3.0 -> 2.0 (SIM-0018 fixed), tuning report regenerated, 464 passed. Committed locally; push held until the user has read A's comments on PR #1 (token cannot read PR comments).
+
+
+## UI redesign (session note)
+Frontend rewritten (`app/ui/index.html|styles.css|app.js`), light theme, sidebar navigation, drawer + modals. Backend untouched; 240 tests pass. Verified in headless Chrome: case workflow with required-field checks, scenarios B/C, resilience confirm/cancel, read-only mode, map click, mobile/tablet width, 0 console errors. Open: priority-band thresholds (0.50/0.25/0.10) need team confirmation; not yet committed.
+
+## PR #5 status (2026-12-04)
+PR #5 (`c/db-unify` -> `main`) is open; CI passed on Ubuntu, macOS, Windows and the Docker smoke test. Verified: 245 tests, B/C rehearsal through the UI (35/35), 20,000 simultaneous idle-ish dashboards (see docs/LOAD_TEST.md for limits).
+Still open (people, not code): merge decision; B to review the edit to `tests/test_fusion_adapter.py` and write `docs/RESPONSIBLE_DESIGN.md`; team names for `docs/TEAM_PLAN.md`; revoke the GitHub tokens pasted earlier; confirm the display priority cut-offs (0.50/0.25/0.10); press Reset before the final demo (demo cases currently in the database).
+- 2026-12-04 (b/integrate): merged A's data-signals + C's c/db-unify, applied A's review items, Role 1 rule back to 3.0, 472 tests pass; pushed to origin/b/integrated. main (PR #5) still lacks B's and A's latest work - team to merge b/integrated into main.

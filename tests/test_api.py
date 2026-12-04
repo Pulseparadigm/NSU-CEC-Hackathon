@@ -243,3 +243,21 @@ def test_outcomes_export_gives_one_labelled_row_per_resolved_case(client):
     assert rows[0]["temporal_score"] is not None and rows[0]["policy_version"]
     csv_text = client.get("/outcomes", params={"format": "csv"}).text
     assert csv_text.splitlines()[0].startswith("case_id,dma_id,outcome") and cid in csv_text
+
+# ---------------------------------------------------------------- Bangla sample alert
+def _has_bangla(text: str) -> bool:
+    return any("ঀ" <= ch <= "৿" for ch in text or "")
+
+
+def test_bangla_alert_present_for_flagged_areas_and_absent_for_normal(client):
+    q = client.get("/queue").json()
+    gul = item(q, "DMA-GUL-014")
+    assert _has_bangla(gul["alert_bn"]) and "১৭%" in gul["alert_bn"]   # night flow +17%, Bangla digits
+    assert "confirmed" not in gul["alert_bn"].lower()
+    assert item(q, "DMA-JTR-002")["alert_bn"] is None                  # nothing unusual -> no alert
+
+
+def test_bangla_alert_quotes_report_counts_in_scenario_b(client):
+    client.post("/scenarios/B/replay")
+    dhn = item(client.get("/queue").json(), "DMA-DHN-003")
+    assert "১০টি" in dhn["alert_bn"] and "৬টি" in dhn["alert_bn"]       # 10 posts, 6 unique messages

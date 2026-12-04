@@ -113,7 +113,7 @@ def main() -> None:
           "The cases are Member A's simulated situations (`app.ingest.simulate`): leaks, billing artifacts, demand surges, "
           "leak plus surge, report floods, leaks with a stale feed, and quiet days. Their labels live only in Python and are never "
           "read by the policy. **Results are validated on simulation, not on a real network.** Nothing in the code was changed by this script.\n")
-        w("Interpretation of Member A's `field_crew` expectation (not defined in her code; to confirm with her): "
+        w("Member A's `field_crew` expectation (defined and confirmed by her in `app/ingest/simulate.py`, commit 4ee5510): "
           "*true* = an acoustic survey for a suspected leak is suggested and actionable; *false* = no such crew.\n")
         w("**Adoption rule (confirmed by Member B):** (1) no safety metric gets worse on either half (missed leaks, false alarms, "
           f"over-certain decisions); (2) at least +{HOLDOUT_GAIN * 100:.1f} points of correct decisions on the held-out half and not worse on the tuning half; "
