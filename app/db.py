@@ -135,10 +135,18 @@ def init_schema(conn: sqlite3.Connection) -> None:
 
 
 def reset_all(conn: sqlite3.Connection) -> None:
+    """Wipe all data. The data version keeps counting up (other worker processes compare it to decide
+    whether their cached queue is still valid) and the resilience switches (`res.*`) survive a reset."""
+    old_version = int(get_state(conn, "data_version", "0") or 0)
+    keep = [(r["key"], r["value"]) for r in conn.execute("SELECT key, value FROM app_state WHERE key LIKE 'res.%'")]
     for t in DATA_TABLES:
         conn.execute(f"DELETE FROM {t}")
     conn.execute("DELETE FROM sqlite_sequence")
+    for k, v in keep:
+        set_state(conn, k, v)
+    set_state(conn, "data_version", str(old_version + 1))
     conn.commit()
+    LOCAL_BUMPS[0] += 1
 
 
 @contextmanager
@@ -163,9 +171,13 @@ def set_state(conn: sqlite3.Connection, key: str, value: Any) -> None:
     )
 
 
+LOCAL_BUMPS = [0]  # bumped by every writer in THIS process; lets the queue cache skip stale reads of data_version
+
+
 def bump_data_version(conn: sqlite3.Connection) -> int:
     v = int(get_state(conn, "data_version", "0") or 0) + 1
     set_state(conn, "data_version", str(v))
+    LOCAL_BUMPS[0] += 1
     return v
 
 

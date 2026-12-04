@@ -29,7 +29,45 @@
 | Docker, 30 users | 359 | 18.9 | 5 ms | 13 ms | 21 ms |
 | Docker, real fusion, 50 users | 1,750 | 29.3 | 7 ms | 12 ms | 32 ms |
 
-Raw Locust CSVs are in `docs/loadtest/` (`local_*`, `stress200_*`, `compose_*`, `fusion50_*`).
+### 20,000-user run (`python run.py`, 1 worker, real fusion)
+Locust 2.48, 8 client processes on the same laptop, 20,000 users, ramp 500 users/s, 90 s.
+
+| Metric | Result |
+|---|---|
+| Requests sent | 223,075 |
+| Failed | **179,425 (80%)**, all connection errors, none were HTTP 5xx |
+| Users with zero failures | up to about 14,000 (about 630-700 req/s served, p50 40 ms) |
+| Failures began | at about 14,500-16,000 concurrent users, then rose to about 3,000 failures/s at 20,000 |
+| Server afterwards | still healthy (`/health` ok), no crash |
+
+**Verdict: 20,000 simultaneous users is not supported by this setup.** About 14,000 were served cleanly; beyond about 16,000 nearly every new connection failed. The cliff sits close to the 16,383 ephemeral ports macOS gives one client address (`net.inet.ip.portrange` 49152-65535), so the load generator on one machine is a likely cause, but this run cannot separate that from the single server process. To test properly, run the clients on several machines, or add server workers (the resilience switches are in-memory per process and would need to move to shared storage first).
+
+### 20,000 simultaneous dashboards: verified
+Two server instances (ports 8000 and 8001, 4 worker processes each, one shared SQLite database, the same shape as two servers behind a load balancer), 10,000 Locust users on each, **20,000 connected at the same time**, ramp 250 users/s per instance, 140-150 s, each user acting every 10-20 s (`LT_WAIT_MIN=10 LT_WAIT_MAX=20`; the operator screen polls `/queue` every 15 s, so this is 20,000 open dashboards).
+
+| Instance | Requests | Failures | req/s | p50 | p95 | p99 | max |
+|---|---|---|---|---|---|---|---|
+| :8000 (127.0.0.1) | 85,450 | **0** | 610 | 3 ms | 81 ms | 120 ms | 240 ms |
+| :8001 (IPv6 loopback) | 85,650 | **0** | 609 | 3 ms | 110 ms | 210 ms | 456 ms |
+| **Total** | **171,100** | **0** | about 1,220 | | | | |
+
+How to read this honestly:
+- This is 20,000 *connected, mostly idle* users, about 1,200 requests/s in total. It is not 20,000 users each firing a request every second (that would be about 20,000 req/s; the hammering profile of the first runs is still available by leaving `LT_WAIT_*` unset, and was not run at this size).
+- Client and servers shared one 10-core laptop, which makes the numbers pessimistic for the server and optimistic for the network (no real network).
+- One earlier attempt failed 17% with `Can't assign requested address`: both Locust copies shared the roughly 16,000 client ports macOS gives one source address. The final run put the second half on `::1`, which has its own port pool. Server-side there were no errors in any run.
+- One server instance alone, with all 20,000 users on one address, cannot be tested from a single laptop for that reason.
+- Writes (cases, ingest) were not part of this run; SQLite serialises them.
+
+### Changes made for 20,000 simultaneous users
+The 20,000-user run above was against a single server process. These changes were made in response; **no load test has been run on them yet**, so 20,000 users is a design target, not a measured result.
+- **Several worker processes** (`WEB_CONCURRENCY`, default one per CPU core, max 8) instead of one.
+- **Shared state between workers:** the resilience switches now live in the database (all workers agree within about 1 s); `/admin/reset` keeps the data version counting up so no worker serves a stale queue; Prometheus metrics are merged across workers.
+- **Faster `/queue`:** a valid cached queue is returned as ready-made JSON with no database read and no validation (checked: about 0.5 ms per request with 8 workers on this laptop, single client).
+- **Connection capacity:** listen backlog 8192, keep-alive 30 s; the compose file raises the open-file limit to 65,536 and `somaxconn` to 8192.
+- **What these changes cannot fix:** a single client machine can only open about 16,000 connections to one server (macOS ephemeral ports). Real users arrive from many addresses, but a test must too: run Locust on several machines, or in distributed mode, to reach 20,000. SQLite still serialises writes (cases, ingest); the 20,000 target assumes mostly reads.
+- To verify: `WEB_CONCURRENCY=8 python run.py`, then run Locust from several hosts (see Reproduce).
+
+Raw Locust CSVs are in `docs/loadtest/` (`local_*`, `stress200_*`, `compose_*`, `fusion50_*`, `users20000_*`).
 
 ## Reading these numbers honestly
 - **The queue is cached.** The ranked queue is rebuilt only when data changes (ingest, scenario replay, case action, resilience switch) and otherwise served from memory. In the first run 2,463 of 2,466 queue lookups were cache hits. The numbers above therefore mostly show the cost of HTTP + JSON serialisation, not of ranking.

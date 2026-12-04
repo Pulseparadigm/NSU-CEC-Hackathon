@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import logging
+import os
 import sqlite3
 import time
 import uuid
@@ -13,7 +14,8 @@ from typing import Any, Iterator, Optional
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest, multiprocess
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from app import APP_VERSION
@@ -59,6 +61,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     settings = settings or get_settings()
     setup_logging(settings.log_level)
     queue_service = pipeline.QueueService(settings.snapshot_path)
+    STATE.bind(settings.db_path)  # resilience switches are shared by every worker through the database
 
     def open_conn() -> sqlite3.Connection:
         conn = connect(settings.db_path)
@@ -187,6 +190,10 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     def metrics():
         ROLES_DOWN.set(len(STATE.disabled_roles))
         DB_READONLY.set(int(STATE.db_readonly))
+        if os.environ.get("PROMETHEUS_MULTIPROC_DIR"):  # several workers: merge every worker's counters
+            registry = CollectorRegistry()
+            multiprocess.MultiProcessCollector(registry)
+            return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
         return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
     @app.get("/version", tags=["ops"])
@@ -195,8 +202,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 "components": pipeline.components()}
 
     # ------------------------------------------------------------ queue + DMA
-    @app.get("/queue", response_model=QueueResponse, tags=["queue"])
-    def get_queue(role_off: list[str] = Query(default=[], description="Extra roles to switch off for this request")):
+    def _queue_sync(role_off: list[str]) -> QueueResponse:
         bad = set(role_off) - set(ROLE_NAMES)
         if bad:
             raise HTTPException(422, f"unknown role(s) {sorted(bad)}")
@@ -219,8 +225,18 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 raise HTTPException(503, "Database error and no cached snapshot available")
             return snap
 
+    @app.get("/queue", response_model=QueueResponse, tags=["queue"])
+    async def get_queue(role_off: list[str] = Query(default=[], description="Extra roles to switch off for this request")):
+        # Hot path: a valid cached queue is returned as ready-made JSON, with no thread hop, database read or
+        # validation. Anything else (cache miss, role_off, read-only mode, errors) takes the full path.
+        if not role_off and not STATE.db_readonly:
+            fast = queue_service.peek_bytes(STATE.disabled_roles, STATE.fusion_down)
+            if fast is not None:
+                return Response(fast, media_type="application/json")
+        return await run_in_threadpool(_queue_sync, role_off)
+
     def _queue_item(dma_id: str) -> Optional[dict]:
-        q = get_queue(role_off=[])
+        q = _queue_sync([])
         for it in q.items:
             if it.dma_id == dma_id:
                 return it.model_dump(mode="json")

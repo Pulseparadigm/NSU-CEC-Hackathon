@@ -34,12 +34,15 @@ python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt        # Windows: .venv\Scripts\python
 .venv/bin/python run.py                                    # http://127.0.0.1:8000
 ```
-`python run.py --reset` wipes the database and reloads the baseline. Settings come from environment variables or a `.env` file (see `.env.example`): `DATA_DIR`, `DB_PATH`, `HOST`, `PORT`, `LOG_LEVEL`. No secrets are needed.
+`python run.py --reset` wipes the database and reloads the baseline. Settings come from environment variables or a `.env` file (see `.env.example`): `DATA_DIR`, `DB_PATH`, `HOST`, `PORT`, `LOG_LEVEL`, `WEB_CONCURRENCY` (worker processes, default one per CPU core, max 8). No secrets are needed.
 
 ## Loading the Data_Pack
 The eight baseline files in `Data_Pack/samples/` load automatically at startup (`AUTOLOAD_BASELINE=1`), each validated against `Data_Pack/schemas/`. `samples/invalid_ingest.csv` is run through the same validator on purpose: all 6 rows are rejected and logged (see *Data & ingest* in the UI, or `GET /ingest/rejects`). To reload from scratch: UI **Reset** button, `POST /admin/reset`, or `python run.py --reset`.
 
 Ingest more data at any time: `POST /ingest/{dma_metrics|citizen_reports|work_orders|pressure_events|critical_sites|crews}` with a CSV upload (multipart field `file`) or JSON `{"rows": [...]}`.
+
+## Map
+The *DMA Map* page is a live street map (Leaflet bundled in `app/ui/vendor/`, tiles from OpenStreetMap, so it needs internet for the street layer). Offline it still zooms and pans with all pins; the Overview map is fully offline.
 
 ## Scenarios
 Replay from the UI (buttons **A-E** top right), the API, or the CLI:
