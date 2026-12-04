@@ -83,3 +83,4 @@ Still open (people, not code): merge decision; B to review the edit to `tests/te
 
 - 2026-12-04: MuRIL fine-tuned and measured (see 03 decision log and docs/MODEL_COMPARISON.md): 80% vs rules 57% on the 30-text blind set; not wired into ranking; weights not in git. Full report: python docs/make_member_b_report.py -> docs/MemberB_Full_Report.pdf (gitignored).
 - 2026-12-04: MuRIL now wired into Role 3 (optional, off by default, no effect yet at threshold 0.5).
+- 2026-12-04: MuRIL ON by default when weights exist (COMPLAINT_MODEL=off to disable); Docker/fresh clone = rules.

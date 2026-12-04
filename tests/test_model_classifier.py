@@ -24,15 +24,30 @@ def fake_model(monkeypatch, preds):
     monkeypatch.setattr(mc, "predict_many", lambda texts, batch=32: [preds(t) for t in texts])
 
 
-def test_off_by_default_the_classifier_is_exactly_the_keyword_rules(monkeypatch):
-    monkeypatch.delenv("COMPLAINT_MODEL", raising=False)
+def test_switched_off_the_classifier_is_exactly_the_keyword_rules(monkeypatch):
+    monkeypatch.setenv("COMPLAINT_MODEL", "off")
     texts = ["Low pressure near Beribadh WASA line", "dry season is here", MISSED]
     out, status = mc.classify_many(texts)
     assert [(c.kind, c.subtype) for c in out] == [(classify(t).kind, classify(t).subtype) for t in texts]
     assert status == {"classifier": "rules", "model_used": 0, "model_changed": 0}
 
 
-def test_switch_on_without_a_trained_model_still_uses_the_rules(monkeypatch):
+def test_on_by_default_but_without_a_trained_model_it_uses_the_rules(monkeypatch):
+    monkeypatch.delenv("COMPLAINT_MODEL", raising=False)
+    monkeypatch.setattr(mc, "available", lambda: False)
+    assert not mc.enabled() and mc.classify_many(["no water"])[1]["classifier"] == "rules"
+
+
+def test_on_by_default_when_a_trained_model_exists(monkeypatch):
+    monkeypatch.delenv("COMPLAINT_MODEL", raising=False)
+    monkeypatch.setattr(mc, "available", lambda: True)
+    assert mc.enabled()
+    for off in ("off", "rules", "none", "0", ""):
+        monkeypatch.setenv("COMPLAINT_MODEL", off)
+        assert not mc.enabled()
+
+
+def test_the_explicit_switch_without_a_trained_model_still_uses_the_rules(monkeypatch):
     monkeypatch.setenv("COMPLAINT_MODEL", "muril")
     monkeypatch.setattr(mc, "available", lambda: False)
     assert mc.classify_many(["no water"])[1]["classifier"] == "rules"
@@ -82,8 +97,8 @@ def role3_for(conn):
     return {o["dma_id"]: o for o in role3.run(conn, as_of=AS_OF)}[UTT]
 
 
-def test_role3_reports_which_classifier_it_used_and_is_unchanged_by_default(conn, monkeypatch):
-    monkeypatch.delenv("COMPLAINT_MODEL", raising=False)
+def test_role3_reports_which_classifier_it_used_and_is_unchanged_when_off(conn, monkeypatch):
+    monkeypatch.setenv("COMPLAINT_MODEL", "off")
     _add(conn, "T1", "2025-12-01T17:50:00Z", MISSED)
     o = role3_for(conn)
     assert o["details"]["classifier"]["classifier"] == "rules"
@@ -96,3 +111,26 @@ def test_role3_counts_a_report_the_model_is_sure_about(conn, monkeypatch):
     o = role3_for(conn)
     assert o["details"]["classifier"] == {"classifier": "rules + MuRIL hybrid", "model_used": 1, "model_changed": 1}
     assert o["details"]["supply_reports"] == 1 and o["score"] > 0
+
+
+def test_predictions_are_cached_per_text(monkeypatch):
+    calls = []
+    class FakeTok:
+        def __call__(self, chunk, **kw):
+            calls.append(list(chunk)); return {"n": len(chunk)}
+    import types
+    class FakeModel:
+        config = types.SimpleNamespace(id2label={0: "no_water", 1: "other"})
+        def __call__(self, n):
+            import torch
+            return types.SimpleNamespace(logits=torch.tensor([[3.0, 0.0]] * n))
+    monkeypatch.setitem(mc._cache, "tok", FakeTok())
+    monkeypatch.setitem(mc._cache, "model", FakeModel())
+    import torch
+    monkeypatch.setitem(mc._cache, "torch", torch)
+    mc._pred_cache.clear()
+    a = mc.predict_many(["x", "y", "x"])
+    b = mc.predict_many(["x", "y"])
+    assert a[0] == a[2] == b[0] and a[0][0] == "no_water" and a[0][1] > 0.9
+    assert calls == [["x", "y"]]                              # second call needed no inference at all
+    mc._pred_cache.clear()

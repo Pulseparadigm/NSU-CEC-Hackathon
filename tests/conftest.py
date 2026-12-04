@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -6,6 +7,7 @@ from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+os.environ.setdefault("COMPLAINT_MODEL", "off")   # tests do not depend on whether the MuRIL weights exist on this machine
 
 from app.api.resilience import STATE  # noqa: E402
 from app.config import Settings  # noqa: E402
