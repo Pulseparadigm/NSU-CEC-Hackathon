@@ -129,7 +129,7 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
     for n in ("temporal", "hydraulic", "reports", "impact"):
         if roles.get(n):
             for e in roles[n]["evidence"]:
-                ev_lines.append({"role": n, "code": e["code"], "text": e["text"]})
+                ev_lines.append({"role": n, "code": e["code"], "text": e["text"], "value": e.get("value")})
 
     # ---- evidence score and confidence from the roles that exist
     w = {n: EVIDENCE_WEIGHTS[n] for n in EVIDENCE_WEIGHTS if roles.get(n)}
@@ -284,7 +284,10 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
             "human_decides": ["whether to send the suggested crew", "whether to treat this as a false positive",
                               "whether to escalate"],
             "roles": {n: ({"score": roles[n]["score"], "confidence": roles[n]["confidence"],
-                           "freshness": roles[n]["freshness"]} if roles.get(n) else None) for n in ROLE_NAMES},
+                           "freshness": roles[n]["freshness"], "pattern": roles[n].get("pattern")}
+                          if roles.get(n) else None) for n in ROLE_NAMES},
+            "factor_parts": {"evidence_weights": {n: round(w[n] / tot, 4) for n in w} if tot else {},
+                             "role_scores": {n: roles[n]["score"] for n in w}, "consequence_mix": CONSEQUENCE_MIX},
             "evidence": ev_lines, "policy_version": POLICY_VERSION, "as_of": as_of}
 
 
