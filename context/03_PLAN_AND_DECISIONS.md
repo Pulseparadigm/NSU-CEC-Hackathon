@@ -67,3 +67,10 @@ data/           generated/derived data (not the original Data_Pack)
 
 ## Decision log
 - (initial) Chose SQLite+FastAPI+static UI for simplicity and offline demo. Reason: 7h, CPU only, no Node.
+- 2026-12-04 (C): **Plug-in architecture.** API calls `app.ingest.*` and `app.fusion.build_queue` if they exist, else built-in `app/api/fallback_*`. Reason: three people build in parallel; nobody blocks. Fusion exceptions auto-degrade to the fallback ranker (`ranker=fallback`, all items review_required).
+- 2026-12-04 (C): **Queue cache keyed by data version** (bumped by every writer via `app.db.bump_data_version`). Reason: cheap load handling; cost: load-test latency is cache-dominated (documented). Writers that forget to bump will serve stale queues.
+- 2026-12-04 (C): **Rank freeze** implemented via `rank_snapshot` (last score while feed was live); stale/offline DMAs keep it and show the freeze time. Confidence caps: stale 0.5, offline 0.3.
+- 2026-12-04 (C): **Case statuses** extended to new/assigned/acknowledged/in_progress/escalated/resolved/closed; escalate needs a reason, assign needs an assignee, resolve needs a resolution code. A scenario E closure of a linked work order auto-closes linked cases (audited as `system:`).
+- 2026-12-04 (C): **DB read-only demo** is simulated (flag in memory): queue from cached snapshot (memory + `queue_snapshot.json`), writes return 503. State is per-process and resets on restart.
+- 2026-12-04 (C): `requirements.txt` pinned to the versions installed in `.venv`; dev/test extras in `requirements-dev.txt`. `data/*.db*` and the snapshot are gitignored; other files under `data/` may be committed (A's generated CSVs).
+- 2026-12-04 (C): Docker image bakes `Data_Pack/` in (compose also mounts it read-only) so `docker run` works standalone. Python 3.13-slim.
