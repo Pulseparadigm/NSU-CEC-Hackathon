@@ -63,3 +63,7 @@ Last updated: 2026-12-04 (by Claude, session 2 - Member C workstream). Newest en
 
 ## UI redesign (session note)
 Frontend rewritten (`app/ui/index.html|styles.css|app.js`), light theme, sidebar navigation, drawer + modals. Backend untouched; 240 tests pass. Verified in headless Chrome: case workflow with required-field checks, scenarios B/C, resilience confirm/cancel, read-only mode, map click, mobile/tablet width, 0 console errors. Open: priority-band thresholds (0.50/0.25/0.10) need team confirmation; not yet committed.
+
+## PR #5 status (2026-12-04)
+PR #5 (`c/db-unify` -> `main`) is open; CI passed on Ubuntu, macOS, Windows and the Docker smoke test. Verified: 245 tests, B/C rehearsal through the UI (35/35), 20,000 simultaneous idle-ish dashboards (see docs/LOAD_TEST.md for limits).
+Still open (people, not code): merge decision; B to review the edit to `tests/test_fusion_adapter.py` and write `docs/RESPONSIBLE_DESIGN.md`; team names for `docs/TEAM_PLAN.md`; revoke the GitHub tokens pasted earlier; confirm the display priority cut-offs (0.50/0.25/0.10); press Reset before the final demo (demo cases currently in the database).
