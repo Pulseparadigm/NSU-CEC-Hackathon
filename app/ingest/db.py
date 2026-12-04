@@ -147,6 +147,22 @@ CREATE TABLE IF NOT EXISTS landmark_gazetteer (
     ingested_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS data_clock (    -- key/value state: 'as_of' (data time, not wall clock), 'global_ingest_status', 'last_scenario'
+    key TEXT PRIMARY KEY,
+    value TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS wo_update_log (  -- field-level history of work-order merges (scenario E)
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    wo_id TEXT NOT NULL,
+    field TEXT NOT NULL,
+    old_value TEXT,
+    new_value TEXT,
+    source TEXT NOT NULL,
+    changed_at TEXT NOT NULL            -- data time of the change (closed_at, else the data clock)
+);
+
 CREATE TABLE IF NOT EXISTS ingest_rejects (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kind TEXT NOT NULL,                 -- target table
@@ -179,6 +195,8 @@ DATA_TABLES = (
     "critical_sites",
     "crews",
     "landmark_gazetteer",
+    "data_clock",
+    "wo_update_log",
     "ingest_rejects",
     "ingest_log",
 )
@@ -202,3 +220,20 @@ def reset(conn: sqlite3.Connection) -> None:
         conn.execute(f"DELETE FROM {table}")
     conn.execute("DELETE FROM sqlite_sequence")
     conn.commit()
+
+
+def set_state(conn: sqlite3.Connection, key: str, value: str | None) -> None:
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn.execute(
+        "INSERT INTO data_clock (key, value, updated_at) VALUES (?, ?, ?)"
+        " ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        (key, value, now),
+    )
+    conn.commit()
+
+
+def get_state(conn: sqlite3.Connection, key: str, default: str | None = None) -> str | None:
+    row = conn.execute("SELECT value FROM data_clock WHERE key = ?", (key,)).fetchone()
+    return row[0] if row and row[0] is not None else default
