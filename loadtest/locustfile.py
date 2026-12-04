@@ -7,6 +7,7 @@ Or inside compose:  docker compose --profile loadtest run --rm loadtest
 
 Mix mirrors an operator screen: mostly the ranked queue, then DMA drill-downs, case list, health.
 """
+import os
 import random
 
 from locust import HttpUser, between, task
@@ -16,7 +17,9 @@ DMAS = ["DMA-GUL-014", "DMA-DHN-003", "DMA-MDP-007", "DMA-UTT-011", "DMA-JTR-002
 
 
 class Operator(HttpUser):
-    wait_time = between(0.5, 1.5)
+    # Think time between actions. Default 0.5-1.5 s is a hammering profile. A real operator screen polls /queue
+    # every 15 s, so for "N open dashboards" use e.g. LT_WAIT_MIN=10 LT_WAIT_MAX=20 (see docs/LOAD_TEST.md).
+    wait_time = between(float(os.environ.get("LT_WAIT_MIN", "0.5")), float(os.environ.get("LT_WAIT_MAX", "1.5")))
 
     @task(8)
     def queue(self):

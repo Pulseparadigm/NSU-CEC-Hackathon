@@ -12,3 +12,6 @@ data/queue_snapshot.*
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# per-port Prometheus multiprocess files (runtime)
+data/prom*/

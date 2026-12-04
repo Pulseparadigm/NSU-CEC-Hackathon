@@ -34,12 +34,15 @@ python -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt        # Windows: .venv\Scripts\python
 .venv/bin/python run.py                                    # http://127.0.0.1:8000
 ```
-`python run.py --reset` wipes the database and reloads the baseline. Settings come from environment variables or a `.env` file (see `.env.example`): `DATA_DIR`, `DB_PATH`, `HOST`, `PORT`, `LOG_LEVEL`. No secrets are needed.
+`python run.py --reset` wipes the database and reloads the baseline. Settings come from environment variables or a `.env` file (see `.env.example`): `DATA_DIR`, `DB_PATH`, `HOST`, `PORT`, `LOG_LEVEL`, `WEB_CONCURRENCY` (worker processes, default one per CPU core, max 8). No secrets are needed.
 
 ## Loading the Data_Pack
 The eight baseline files in `Data_Pack/samples/` load automatically at startup (`AUTOLOAD_BASELINE=1`), each validated against `Data_Pack/schemas/`. `samples/invalid_ingest.csv` is run through the same validator on purpose: all 6 rows are rejected and logged (see *Data & ingest* in the UI, or `GET /ingest/rejects`). To reload from scratch: UI **Reset** button, `POST /admin/reset`, or `python run.py --reset`.
 
 Ingest more data at any time: `POST /ingest/{dma_metrics|citizen_reports|work_orders|pressure_events|critical_sites|crews}` with a CSV upload (multipart field `file`) or JSON `{"rows": [...]}`.
+
+## Map
+The *DMA Map* page is a live street map (Leaflet bundled in `app/ui/vendor/`, tiles from OpenStreetMap, so it needs internet for the street layer). Offline it still zooms and pans with all pins; the Overview map is fully offline.
 
 ## Scenarios
 Replay from the UI (buttons **A-E** top right), the API, or the CLI:
@@ -75,7 +78,8 @@ Results and method: [docs/LOAD_TEST.md](docs/LOAD_TEST.md). CI (`.github/workflo
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - diagram: ingest, roles, fusion, app, monitoring; degradation ladder
 - [docs/LOAD_TEST.md](docs/LOAD_TEST.md) - latency and error rate
 - `context/` - problem brief, data notes, plan and decisions
-- Data note and responsible-design note: `docs/DATA_NOTE.md`, `docs/RESPONSIBLE_DESIGN.md` (owned by Members A and B)
+- [docs/DATA_NOTE.md](docs/DATA_NOTE.md) - how the 28-day history was generated, assumptions, limits
+- Responsible-design note: `docs/RESPONSIBLE_DESIGN.md` (Member B, still to be written)
 
 ## Limitations
-This is a 7-hour prototype on synthetic data. The built-in ranker is deliberately simple and transparent; thresholds were set by hand and validated only on the provided scenarios. SQLite with a single worker is sized for a control room, not city-wide traffic. Confidence values are heuristic caps, not calibrated probabilities. Every output is a *suspected* pattern that needs field verification.
+This is a 7-hour prototype on synthetic data. The roles and fusion rules are transparent but thresholds were set by hand and validated only on the provided scenarios. SQLite with a single worker is sized for a control room, not city-wide traffic. Confidence values are heuristic caps, not calibrated probabilities. Every output is a *suspected* pattern that needs field verification.

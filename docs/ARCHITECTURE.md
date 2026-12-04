@@ -50,23 +50,29 @@ flowchart LR
 ## Components and owners
 | Stage | Where | Owner |
 |---|---|---|
-| Ingest + schema validation, scenario replay | `app/ingest` (Member A); built-in version `app/api/fallback_ingest.py` | A |
+| Ingest + schema validation, 28-day history, scenario replay | `app/ingest` (called directly by the API) | A |
 | Roles 1-2 | `app/roles/temporal`, `app/roles/hydraulic` | A |
 | Roles 3-4, fusion | `app/roles/reports`, `app/ranking`, `app/fusion` | B |
-| Built-in ranker + policy (stand-in and safety net) | `app/api/fallback_ranker.py` | C |
+| Fallback ranker + policy (safety net when fusion fails or is switched off) | `app/api/fallback_ranker.py` | C |
 | API, queue cache, resilience switches | `app/api/` | C |
 | Cases + audit | `app/cases/` | C |
 | Operator UI | `app/ui/` | C |
 | Deploy + observability | `Dockerfile`, `docker-compose.yml`, `deploy/`, `.github/` | C |
 
-## Plug-in contract (how the pieces meet)
-`app/contracts.py` defines the shapes. The API calls these if the modules provide them, otherwise it uses the built-in versions, so nobody waits on anybody (`app/api/pipeline.py`, `GET /version` shows which is active):
+## One database, one ingest path, one fusion
+All three workstreams use the **same SQLite layout, defined in `app/db.py`** (owner: C). `app/ingest/db.py` (A) adds
+`validation_labels` (ground-truth tags live only there, never in the metrics table), `report_history`, and compatibility
+views (`citizen_reports`, `landmark_gazetteer`) for code written against A's first layout. `app/db.py` also keeps two
+compatibility aids for B's code: `dma_master.boundary_geojson` (filled from `dma_boundaries` by triggers, migrated on
+startup for old databases) and a read-only `data_clock` view over `app_state`.
 
-```
-app.ingest.load_baseline(conn, data_dir)            app.ingest.ingest_rows(conn, kind, rows, source)
-app.ingest.replay_scenario(conn, data_dir, "B")     app.fusion.build_queue(conn, as_of, disabled_roles)
-```
-Writers call `app.db.bump_data_version(conn)` so the queue cache refreshes.
+`app/api/pipeline.py` calls A's `load_baseline`, `ingest_rows` and `replay_scenario` directly, and B's
+`app.fusion.build_queue(conn, as_of, disabled_roles)` for the queue. If fusion raises, or is switched off, the API serves
+the fallback ranker with `review_required` on every item. `GET /version` shows the active components. Writers call
+`app.db.bump_data_version(conn)` so the queue cache refreshes.
+
+> A database created before the 28-day history existed has too-short baselines. `GET /ready` shows
+> `history_rows_generated` and a `warning`; fix with Reset (`POST /admin/reset` or `python run.py reset`).
 
 ## Data flow rules
 1. **Data clock, not wall clock.** The Data_Pack is from Dec 2025. `app_state.as_of` advances with ingested data and scenario replays; freshness (live / stale / offline) is judged against it.
