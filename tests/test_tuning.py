@@ -138,3 +138,46 @@ def test_the_harness_never_reads_ground_truth_and_the_labels_stay_in_python(prep
         assert "ground_truth" not in text and "validation_labels" not in text, f
     p = prepared[0]
     assert p.conn.execute("SELECT COUNT(*) FROM validation_labels WHERE source LIKE 'simulated%'").fetchone()[0] == 0
+
+
+# ---------------------------------------------------------------- the candidate cap and the adoption rule
+def test_the_report_only_cap_is_off_by_default_and_only_caps_reports_only_decisions(prepared):
+    assert policy.REPORT_ONLY_CAP is None
+    for p in prepared:
+        base = tuning.decide(p)
+        capped = tuning.decide(p, {"REPORT_ONLY_CAP": 0.6})
+        if base["pattern"] == "report_driven_suspicion":
+            assert capped["confidence"] <= 0.6 and capped["confidence"] <= base["confidence"] + 1e-9
+        else:
+            assert capped["confidence"] == base["confidence"]
+    assert policy.REPORT_ONLY_CAP is None
+
+
+def test_conflict_penalty_can_be_overridden_for_an_experiment_and_is_restored(prepared):
+    before = policy.CONFLICT_PENALTY
+    flood = next(p for p in prepared if tuning.decide(p)["pattern"] == "report_driven_suspicion")
+    assert tuning.decide(flood, {"CONFLICT_PENALTY": 0.4})["confidence"] < tuning.decide(flood)["confidence"]
+    assert policy.CONFLICT_PENALTY == before
+
+
+def _s(ok, missed=0.0, false=0.0, over=0):
+    return {"ok": ok, "missed_leak_rate": missed, "false_alarm_rate": false, "over_certain": over}
+
+
+def test_adoption_rule_needs_a_holdout_gain_and_no_worse_safety():
+    from scripts.tune_fusion import meets
+    bt, bh = _s(0.96, over=5), _s(0.97, over=2)
+    assert meets(bt, bh, _s(0.98, over=0), _s(0.99, over=0))                      # discrete option: better, safer
+    assert not meets(bt, bh, _s(0.96, over=5), _s(0.975, over=2))                  # +0.5 points on held-out: noise
+    assert not meets(bt, bh, _s(0.99), _s(0.99, missed=0.02))                      # a missed leak appears
+    assert not meets(bt, bh, _s(0.95), _s(0.99))                                   # worse on the tuning half
+    assert not meets(bt, bh, _s(0.99, over=9), _s(0.99, over=2))                   # more over-certain decisions
+
+
+def test_adoption_rule_rejects_a_value_on_a_cliff_or_an_edge():
+    from scripts.tune_fusion import meets
+    bt, bh = _s(0.96), _s(0.97)
+    good, cliff = _s(0.98), _s(0.98)
+    assert meets(bt, bh, good, _s(0.99), neighbours_h=[0.985, 0.99])               # flat neighbourhood
+    assert not meets(bt, bh, cliff, _s(0.99), neighbours_h=[0.80, 0.99])           # a cliff next door
+    assert not meets(bt, bh, good, _s(0.99), neighbours_h=[0.99])                  # an edge (one neighbour only)

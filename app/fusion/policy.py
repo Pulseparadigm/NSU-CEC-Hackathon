@@ -14,6 +14,7 @@ Never reads ground truth. Wording stays at "suspected / needs verification / unu
 """
 from __future__ import annotations
 
+import math
 import sqlite3
 from typing import Any, Callable
 
@@ -32,6 +33,7 @@ REVIEW_BELOW = 0.5
 REPORT_SPIKE_SCORE = 0.3                  # Role 3 score from which reports count as a 'spike' for the conflict rule
 DEMAND_ONLY_CAP = 0.6                     # 'medium' confidence for a demand surge without a loss
 LOSS_AND_DEMAND_CAP = 0.8                 # 'medium-high' for a leak mixed with a demand surge
+REPORT_ONLY_CAP = None                     # CANDIDATE policy, OFF by default: maximum confidence for reports-only decisions (e.g. 0.6)
 FALLBACK_WEIGHTS = (0.7, 0.3)                # (SLA urgency, critical-site share) of the fallback ranker
 ACTION_MIN_PRIORITY = 0.1                 # below this an item stays on the watch list
 
@@ -127,11 +129,18 @@ def _area_bn(conn: sqlite3.Connection, dma_id: str) -> str | None:
 
 def _load_snapshots(conn: sqlite3.Connection) -> dict[str, dict]:
     """Last live priority per DMA, written by the API while a feed is live (table rank_snapshot). {} if absent."""
+    out: dict[str, dict] = {}
     try:
-        return {r[0]: {"priority_score": r[1], "rank": r[2], "as_of": r[3]}
-                for r in conn.execute("SELECT dma_id, priority_score, rank, as_of FROM rank_snapshot")}
+        for r in conn.execute("SELECT dma_id, priority_score, rank, as_of FROM rank_snapshot"):
+            try:
+                value = float(r[1])
+            except (TypeError, ValueError):
+                continue                                # not a number: ignore this snapshot
+            if math.isfinite(value):
+                out[r[0]] = {"priority_score": max(0.0, min(1.0, value)), "rank": r[2], "as_of": r[3]}
     except sqlite3.Error:
         return {}
+    return out
 
 
 # ------------------------------------------------------------------ per-DMA decision
@@ -291,6 +300,8 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
     if global_status == "degraded":
         caveats.append("Platform ingest is in degraded mode.")
 
+    if out_pattern == "report_driven_suspicion" and REPORT_ONLY_CAP is not None:
+        conf = min(conf, REPORT_ONLY_CAP)
     conf = round(_clamp(conf, 0.1, 0.95), 2)
     if conf < REVIEW_BELOW:
         review.append(f"confidence {conf} is below {REVIEW_BELOW}")

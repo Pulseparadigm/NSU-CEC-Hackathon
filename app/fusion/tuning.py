@@ -27,7 +27,7 @@ from . import adapter, policy
 
 LEAK_KINDS = {"leak", "multi_cause", "leak_stale"}
 OVERRIDABLE = {"EVIDENCE_WEIGHTS", "REPORT_SPIKE_SCORE", "DEMAND_ONLY_CAP", "LOSS_AND_DEMAND_CAP", "ACTION_MIN_PRIORITY",
-               "STALE_CAP", "OFFLINE_CAP", "FALLBACK_WEIGHTS"}
+               "STALE_CAP", "OFFLINE_CAP", "FALLBACK_WEIGHTS", "REPORT_ONLY_CAP", "CONFLICT_PENALTY"}
 
 
 @dataclass

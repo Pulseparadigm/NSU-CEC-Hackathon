@@ -56,6 +56,7 @@ A missing role is named, lowers confidence by 0.15, forces review, and with the 
 |---|---|
 | test_api.py | 20 |
 | test_db_compat.py | 10 |
+| test_edge_cases.py | 132 |
 | test_explain.py | 27 |
 | test_fusion.py | 23 |
 | test_fusion_adapter.py | 24 |
@@ -63,12 +64,13 @@ A missing role is named, lowers confidence by 0.15, forces review, and with the 
 | test_impact.py | 29 |
 | test_ingest.py | 9 |
 | test_observability.py | 3 |
-| test_report_history_simulate.py | 9 |
+| test_report_history_simulate.py | 10 |
 | test_reports_cleaning.py | 32 |
 | test_role3.py | 68 |
 | test_roles_a.py | 15 |
 | test_snapshot_and_rate.py | 12 |
-| **total** | **290** |
+| test_tuning.py | 21 |
+| **total** | **444** |
 
 ## 6. Validation approach and honest limits
 

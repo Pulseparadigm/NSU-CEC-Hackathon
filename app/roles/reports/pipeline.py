@@ -59,9 +59,9 @@ def clean_report(row: dict, gaz: Gazetteer) -> CleanedReport:
     num = _float
 
     return CleanedReport(
-        report_id=row["report_id"], ts=row.get("ts", ""), channel=row.get("channel", ""),
+        report_id=row["report_id"], ts=row.get("ts") or "", channel=row.get("channel") or "unknown",
         text_raw=text, text_norm=clean_text(text),
-        lang_label=row.get("language", ""), lang_detected=detected,
+        lang_label=row.get("language") or "", lang_detected=detected,
         lang_label_wrong=not label_agrees(row.get("language", ""), detected),
         dma_id=m.dma_id, map_method=m.method, map_confidence=m.confidence,
         needs_review=m.needs_review, review_reason=m.review_reason, hint_conflict=m.conflict,

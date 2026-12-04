@@ -48,6 +48,14 @@ PARAMS = Params()
 
 
 # ------------------------------------------------------------------ loading
+def _ts_ok(ts) -> bool:
+    try:
+        parse_ts(ts)
+        return True
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
 def load_reports(conn: sqlite3.Connection) -> list[dict]:
     return [dict(r) for r in conn.execute(
         "SELECT report_id, ts, channel, text, language, landmark, dma_id_hint, lat, lon, duplicate_of "
@@ -263,8 +271,11 @@ def run(conn: sqlite3.Connection, as_of: str | None = None, p: Params = PARAMS) 
     """Role 3 output for every DMA, highest score first (same contract as Role 1 / Role 2)."""
     from app.ingest.scenarios import get_as_of
     as_of = as_of or get_as_of(conn)
+    if not as_of:                                       # no data clock: nothing can be called 'current'
+        return [_empty(r[0], "", "No data clock: reports were not assessed.")
+                for r in conn.execute("SELECT dma_id FROM dma_master ORDER BY dma_id")]
     gaz = Gazetteer.from_connection(conn)
-    cleaned = clean_reports(load_reports(conn), gaz)
+    cleaned = [r for r in clean_reports(load_reports(conn), gaz) if _ts_ok(r.ts)]   # unreadable times are skipped
     by_id = {r.report_id: r for r in cleaned}
     dmas = [r[0] for r in conn.execute("SELECT dma_id FROM dma_master ORDER BY dma_id")]
     repaired = {r[0]: r[1] for r in conn.execute(
@@ -281,7 +292,7 @@ def unassigned(conn: sqlite3.Connection, as_of: str | None = None) -> list[dict[
     as_of = as_of or get_as_of(conn)
     gaz = Gazetteer.from_connection(conn)
     return [{"report_id": r.report_id, "ts": r.ts, "text": r.text_raw, "reason": r.review_reason}
-            for r in clean_reports(load_reports(conn), gaz) if r.dma_id is None and r.ts <= as_of]
+            for r in clean_reports(load_reports(conn), gaz) if r.dma_id is None and _ts_ok(r.ts) and as_of and r.ts <= as_of]
 
 def resolved_reports(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """Per-report DMA resolution for the API / UI.
@@ -297,6 +308,7 @@ def resolved_reports(conn: sqlite3.Connection) -> list[dict[str, Any]]:
                     "language": c.lang_detected, "language_label": row["language"], "landmark": row["landmark"],
                     "dma_id_hint": row["dma_id_hint"], "lat": row["lat"], "lon": row["lon"],
                     "duplicate_of": row["duplicate_of"], "resolved_dma_id": c.dma_id, "map_method": c.map_method,
-                    "map_confidence": c.map_confidence, "review_flag": int(c.needs_review),
-                    "review_reason": c.review_reason})
+                    "map_confidence": c.map_confidence,
+                    "review_flag": int(c.needs_review or not _ts_ok(row["ts"])),
+                    "review_reason": c.review_reason or (None if _ts_ok(row["ts"]) else "unparseable_time")})
     return out

@@ -63,6 +63,7 @@ def group_messages(reports, all_reports_by_id: dict, place_tokens: dict[str, set
     duplicate_of targets can be checked for their DMA.
     """
     by_id = {r.report_id: r for r in reports}
+    times = {r.report_id: parse_ts(r.ts) for r in reports}      # read each timestamp once
     uf = _UF(by_id)
     res = DedupResult(groups=[])
     window = window_minutes * 60
@@ -93,7 +94,7 @@ def group_messages(reports, all_reports_by_id: dict, place_tokens: dict[str, set
             for b in rs[i + 1:]:
                 if uf.find(a.report_id) == uf.find(b.report_id):
                     continue
-                if abs((parse_ts(a.ts) - parse_ts(b.ts)).total_seconds()) > window:
+                if abs((times[a.report_id] - times[b.report_id]).total_seconds()) > window:
                     continue
                 if a.text_norm == b.text_norm:
                     uf.union(a.report_id, b.report_id)
@@ -107,8 +108,8 @@ def group_messages(reports, all_reports_by_id: dict, place_tokens: dict[str, set
     groups: dict[str, list[str]] = {}
     for rid in by_id:
         groups.setdefault(uf.find(rid), []).append(rid)
-    res.groups = [sorted(g, key=lambda i: by_id[i].ts) for g in groups.values()]
-    res.groups.sort(key=lambda g: by_id[g[0]].ts)
+    res.groups = [sorted(g, key=lambda i: times[i]) for g in groups.values()]
+    res.groups.sort(key=lambda g: times[g[0]])
     return res
 
 
