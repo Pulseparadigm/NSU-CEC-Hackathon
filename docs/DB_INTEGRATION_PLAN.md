@@ -1,3 +1,5 @@
+> **STATUS (2026-12-04): superseded.** The team unified on ONE database layout, but it is the one defined in `app/db.py` (Member C), with Member A's compatibility views (`citizen_reports`, `landmark_gazetteer`) and a `data_clock` view for B's code; see the section "One database, one ingest path, one fusion" in `docs/ARCHITECTURE.md` on branch `c/db-unify`. That is Option 2 in the list below (the user had chosen Option 1). The reasoning and the two findings that follow are kept for the record.
+
 # One database layout for the whole system - plan (decision: Option 1)
 
 **Decision (Member B, 2026-12-04): Member A's layout is the system of record.** The ingest layer (`app/ingest`) owns the

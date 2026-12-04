@@ -35,6 +35,7 @@ MIN_BASELINE_DAYS = 14
 EXCLUDE_FROM_BASELINE = {"billing_batch", "stale", "estimated", "interpolated"}
 CUSUM_K, CUSUM_H = 0.5, 5.0          # in robust-sd units
 CUSUM_WINDOW_DAYS = 14
+NEW_BILLED_RISE_SD = 3.0             # a 'new' billed rise = day-over-day jump of at least this many robust sd (leak + surge test)
 LIVE_HOURS, OFFLINE_HOURS = 48, 96   # age of the latest observation vs the data clock
 
 
@@ -161,7 +162,7 @@ def assess_dma(conn: sqlite3.Connection, dma_id: str, as_of: str | None = None) 
     surge_vs_base = (z_met or 0) >= 2.5 and (z_in or 0) >= 2.5 and abs(z_loss or 0) < 2.5 and (z_night or 0) < 2.5
     surge_dod = False
     billed_jump_today = prev is None or (
-        cur["metered_consumption_kl"] - prev["metered_consumption_kl"] >= 3 * metered.sd)
+        cur["metered_consumption_kl"] - prev["metered_consumption_kl"] >= NEW_BILLED_RISE_SD * metered.sd)
     if prev is not None and None not in (_loss(prev), _loss(cur), cur["inflow_kl"], prev["inflow_kl"]):
         d_met = cur["metered_consumption_kl"] - prev["metered_consumption_kl"]
         d_in = cur["inflow_kl"] - prev["inflow_kl"]

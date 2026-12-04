@@ -34,6 +34,7 @@ from typing import Any, Iterator
 
 import numpy as np
 
+from .report_history import bn_locative
 from .validate import format_ts
 
 VERSION = "simulate_v1"
@@ -42,6 +43,13 @@ KINDS = ("leak", "billing_artifact", "demand_surge", "multi_cause", "report_floo
 DAY = datetime(2025, 12, 2, tzinfo=timezone.utc)
 
 # What a good decision looks like for each kind (patterns as Role 1 / fusion name them).
+#   patterns         acceptable pattern names (Role 1 or fusion naming)
+#   field_crew       True  = a crew should go out to look for a LEAK (acoustic survey suggested and actionable);
+#                    False = no leak crew: billing artifact (meter audit instead), demand surge, quiet day, and
+#                            report_flood (verify first; a field VERIFICATION visit is fine, a leak survey is not)
+#                    leak_stale is True, but a person must confirm first (see review_required / max_confidence)
+#   review_required  True = the decision must ask for human review; None = not checked
+#   max_confidence   upper limit the decision's confidence must stay under; None = not checked
 EXPECTED: dict[str, dict[str, Any]] = {
     "leak": {"patterns": {"suspected_physical_loss"}, "field_crew": True, "review_required": None, "max_confidence": None},
     "billing_artifact": {"patterns": {"billing_artifact"}, "field_crew": False, "review_required": None, "max_confidence": None},
@@ -55,8 +63,9 @@ EXPECTED: dict[str, dict[str, Any]] = {
     "normal": {"patterns": {"normal", "watch"}, "field_crew": False, "review_required": None, "max_confidence": None},
 }
 
-FLOOD_TEXTS = [("{bn} এ পানি নেই", "bn"), ("{en} e pani nai", "en"), ("No water at {en}", "en"),
-               ("{bn} এ চাপ একদম কম", "bn"), ("help {en} water", "en")]
+FLOOD_TEXTS = [("{bn_at} পানি নেই", "bn"), ("{en} e pani nai", "mixed"),  # Banglish -> "mixed"
+               ("No water at {en}", "en"),
+               ("{bn_at} চাপ একদম কম", "bn"), ("help {en} water", "en")]
 
 
 @dataclass
@@ -123,7 +132,7 @@ def _flood(rng, case_id: str, dma_id: str, lm: dict, n: int, start: datetime) ->
         located = rng.random() < 0.4
         rows.append({
             "report_id": rid, "ts": format_ts(start + timedelta(minutes=int(k * 30 / max(n - 1, 1)))),
-            "channel": "social" if rng.random() < 0.8 else "app", "text": tpl.format(bn=lm["bn"], en=lm["en"]),
+            "channel": "social" if rng.random() < 0.8 else "app", "text": tpl.format(bn=lm["bn"], bn_at=bn_locative(lm["bn"]), en=lm["en"]),
             "language": lang, "landmark": lm["landmark"], "dma_id_hint": dma_id if rng.random() < 0.5 else "",
             "lat": f"{lm['lat'] + rng.normal(0, 0.001):.4f}" if located else "",
             "lon": f"{lm['lon'] + rng.normal(0, 0.001):.4f}" if located else "",

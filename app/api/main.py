@@ -416,6 +416,13 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             snap = {k: item[k] for k in ("rank", "priority_score", "pattern", "confidence", "confidence_band",
                                          "review_required", "freshness", "next_step")}
             snap["as_of"] = get_as_of(conn)
+            # what every role said at alert time, so a later outcome can be compared with it
+            snap["role_scores"] = {r["role"]: {"score": r["score"], "confidence": r["confidence"],
+                                               "freshness": r["freshness"], "status": r["status"]}
+                                   for r in item.get("role_outputs", [])}
+            snap["factors"] = {f["name"]: f["contribution"] for f in item.get("factors", [])}
+            snap["policy_version"] = POLICY_VERSION
+            snap["model_version"] = MODEL_VERSION
         case = cases.create_case(conn, req, snapshot=snap)
         queue_service.invalidate()
         CASE_TRANSITIONS.labels("create").inc()
@@ -446,6 +453,16 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         if format == "csv":
             return PlainTextResponse(audit_csv(rows), media_type="text/csv; charset=utf-8",
                                      headers={"Content-Disposition": 'attachment; filename="audit_log.csv"'})
+        return rows
+
+    @app.get("/outcomes", tags=["cases"])
+    def get_outcomes(format: str = Query("json", pattern="^(json|csv)$"),
+                     conn: sqlite3.Connection = Depends(get_conn)):
+        """Resolved cases as labelled rows: the role scores at alert time + the confirmed field outcome."""
+        rows = cases.outcome_rows(conn)
+        if format == "csv":
+            return PlainTextResponse(cases.outcomes_csv(rows), media_type="text/csv; charset=utf-8",
+                                     headers={"Content-Disposition": 'attachment; filename="case_outcomes.csv"'})
         return rows
 
     if UI_DIR.is_dir():

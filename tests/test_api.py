@@ -128,7 +128,7 @@ def test_case_full_workflow_with_audit(client):
              ({"action": "acknowledge"}, "acknowledged"),
              ({"action": "start"}, "in_progress"),
              ({"action": "escalate", "reason": "joint leak under road, needs excavation crew"}, "escalated"),
-             ({"action": "resolve", "resolution_code": "leak_repaired"}, "resolved"),
+             ({"action": "resolve", "resolution_code": "leak_confirmed"}, "resolved"),
              ({"action": "close"}, "closed")]
     for body, expect in steps:
         res = client.post(f"/cases/{cid}/transition", json={**body, "actor": "Night crew lead CL-N1"})
@@ -208,6 +208,42 @@ def test_fusion_exception_degrades_to_fallback(client, monkeypatch):
     assert any("Fusion layer error" in r for r in q["degraded_reasons"])
 
 
+# ---------------------------------------------------------------- field outcomes (labels for later learning)
+def _case_in_progress(client):
+    cid = client.post("/cases", json={"dma_id": "DMA-GUL-014", "owner": ACTOR, "actor": ACTOR}).json()["case_id"]
+    for body in ({"action": "assign", "assignee": "CREW-N1"}, {"action": "start"}):
+        assert client.post(f"/cases/{cid}/transition", json={**body, "actor": ACTOR}).status_code == 200
+    return cid
+
+
+def test_resolve_accepts_only_the_four_confirmed_outcomes(client):
+    cid = _case_in_progress(client)
+    for bad in ("leak_repaired", "fixed", "LEAK_CONFIRMED"):
+        r = client.post(f"/cases/{cid}/transition", json={"action": "resolve", "resolution_code": bad, "actor": ACTOR})
+        assert r.status_code == 422 and "leak_confirmed" in r.text
+    assert client.get(f"/cases/{cid}").json()["status"] == "in_progress"
+    for ok in ("leak_confirmed",):
+        assert client.post(f"/cases/{cid}/transition",
+                           json={"action": "resolve", "resolution_code": ok, "actor": ACTOR}).status_code == 200
+
+
+def test_case_keeps_role_scores_and_versions_from_alert_time(client):
+    snap = client.post("/cases", json={"dma_id": "DMA-GUL-014", "owner": ACTOR, "actor": ACTOR}).json()["snapshot"]
+    assert set(snap["role_scores"]) <= {"temporal", "hydraulic", "reports", "impact"} and snap["role_scores"]
+    assert all(0 <= v["score"] <= 1 for v in snap["role_scores"].values())
+    assert snap["policy_version"] and snap["model_version"] and snap["factors"]
+
+
+def test_outcomes_export_gives_one_labelled_row_per_resolved_case(client):
+    cid = _case_in_progress(client)
+    assert client.get("/outcomes").json() == []                       # nothing resolved yet
+    client.post(f"/cases/{cid}/transition", json={"action": "resolve", "resolution_code": "no_leak_found", "actor": ACTOR})
+    rows = client.get("/outcomes").json()
+    assert len(rows) == 1 and rows[0]["case_id"] == cid and rows[0]["outcome"] == "no_leak_found"
+    assert rows[0]["temporal_score"] is not None and rows[0]["policy_version"]
+    csv_text = client.get("/outcomes", params={"format": "csv"}).text
+    assert csv_text.splitlines()[0].startswith("case_id,dma_id,outcome") and cid in csv_text
+
 # ---------------------------------------------------------------- Bangla sample alert
 def _has_bangla(text: str) -> bool:
     return any("ঀ" <= ch <= "৿" for ch in text or "")
@@ -225,3 +261,30 @@ def test_bangla_alert_quotes_report_counts_in_scenario_b(client):
     client.post("/scenarios/B/replay")
     dhn = item(client.get("/queue").json(), "DMA-DHN-003")
     assert "১০টি" in dhn["alert_bn"] and "৬টি" in dhn["alert_bn"]       # 10 posts, 6 unique messages
+
+
+# ---------------------------------------------------------------- ONE list of case outcomes (backend = UI = scenario E)
+def test_the_ui_outcome_list_is_the_backend_list():
+    import re
+    from pathlib import Path
+    from app.contracts import CASE_OUTCOMES
+    js = (Path(__file__).resolve().parent.parent / "app" / "ui" / "app.js").read_text(encoding="utf-8")
+    block = re.search(r"const RESOLUTION = \{(.*?)\};", js, re.S).group(1)
+    assert set(re.findall(r"(\w+):\s*\"", block)) == set(CASE_OUTCOMES)
+
+
+def test_scenario_e_closes_the_linked_case_with_an_allowed_outcome_and_it_is_exported(client):
+    from app.contracts import CASE_OUTCOMES
+    case = client.post("/cases", json={"dma_id": "DMA-GUL-014", "owner": ACTOR, "assignee": "CREW-N1",
+                                       "linked_wo_id": "WO-8831", "actor": ACTOR}).json()
+    client.post("/scenarios/E/replay")
+    closed = client.get(f"/cases/{case['case_id']}").json()
+    assert closed["status"] == "closed" and closed["resolution_code"] in CASE_OUTCOMES   # leak_repaired -> leak_confirmed
+    assert [r["outcome"] for r in client.get("/outcomes").json()] == [closed["resolution_code"]]
+    audit = client.get("/audit", params={"entity_type": "case", "entity_id": case["case_id"]}).json()
+    assert any(a["details"].get("resolution_code") == "leak_repaired" for a in audit)   # the original code is kept in the audit
+
+
+def test_work_order_codes_map_to_outcomes_without_guessing():
+    from app.contracts import case_outcome_from_work_order as m
+    assert m("leak_repaired") == "leak_confirmed" and m("meter_replaced") is None and m(None) is None

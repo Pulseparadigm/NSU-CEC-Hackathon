@@ -48,6 +48,14 @@ PARAMS = Params()
 
 
 # ------------------------------------------------------------------ loading
+def _ts_ok(ts) -> bool:
+    try:
+        parse_ts(ts)
+        return True
+    except (TypeError, ValueError, AttributeError):
+        return False
+
+
 def load_reports(conn: sqlite3.Connection) -> list[dict]:
     return [dict(r) for r in conn.execute(
         "SELECT report_id, ts, channel, text, language, landmark, dma_id_hint, lat, lon, duplicate_of "
@@ -93,7 +101,7 @@ def _issues(supply: list[CleanedReport], split_m: float) -> tuple[list[dict], li
     return issues, unlocated
 
 
-def _burst(rs: list[CleanedReport], p: Params) -> dict[str, Any]:
+def _burst(rs: list[CleanedReport], p: Params, normal_rate: float | None = None) -> dict[str, Any]:
     times = sorted(parse_ts(r.ts) for r in rs)
     best, best_i, j = 0, 0, 0
     win = timedelta(minutes=p.window_minutes)
@@ -106,7 +114,9 @@ def _burst(rs: list[CleanedReport], p: Params) -> dict[str, Any]:
     return {"max_in_window": best, "window_minutes": p.window_minutes, "burst": best >= p.burst_min_reports,
             "window_start": times[best_i].isoformat().replace("+00:00", "Z") if best else None,
             "rate_per_hour": round(rate, 2),
-            "rate_vs_normal": round(rate / p.normal_rate_per_hour, 1) if best else 0.0}
+            "normal_rate_per_hour": round(normal_rate or p.normal_rate_per_hour, 4),
+            "rate_source": "history" if normal_rate else "default",
+            "rate_vs_normal": round(rate / (normal_rate or p.normal_rate_per_hour), 1) if best else 0.0}
 
 
 def _empty(dma_id: str, as_of: str, why: str, before_repair: int = 0) -> dict[str, Any]:
@@ -115,9 +125,21 @@ def _empty(dma_id: str, as_of: str, why: str, before_repair: int = 0) -> dict[st
             "details": {"total_reports": 0, "reports_before_repair": before_repair, "lexicon_status": LEXICON_STATUS}}
 
 
+def _normal_rates(conn: sqlite3.Connection, p: Params = PARAMS) -> dict[str, float]:
+    """Usual reports per hour for every DMA from the generated report history (Member A); {} when unavailable."""
+    try:
+        from app.ingest.report_history import normal_report_rates
+        have = {row[0] for row in conn.execute("SELECT DISTINCT dma_id FROM report_history")}
+        # a DMA without history gets no entry, so it is labelled 'default' (A's function would silently return the default)
+        return {d: v for d, v in normal_report_rates(conn, default=p.normal_rate_per_hour).items() if d in have}
+    except Exception:
+        return {}
+
+
 # ------------------------------------------------------------------ assessment
 def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, CleanedReport], gaz: Gazetteer,
-               as_of: str, p: Params = PARAMS, repaired_at: str | None = None) -> dict[str, Any]:
+               as_of: str, p: Params = PARAMS, repaired_at: str | None = None,
+               normal_rate: float | None = None) -> dict[str, Any]:
     now = parse_ts(as_of)
     since = now - timedelta(hours=p.lookback_hours)
     rs = [r for r in reports if r.dma_id == dma_id and since <= parse_ts(r.ts) <= now]
@@ -154,7 +176,7 @@ def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, C
     channels = sorted({r.channel for r in supply})
     corroboration = min(1.0, max(0, len(channels) - 1) / 2)
     social = sum(r.channel == "social" for r in rs) / n_total
-    bst = _burst(rs, p)
+    bst = _burst(rs, p, normal_rate)
     issues, unlocated = _issues(supply, p.split_distance_m)
 
     volume = 1 - math.exp(-W / 3)
@@ -199,7 +221,8 @@ def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, C
     if bst["burst"]:
         ev.append({"code": "report_burst", "value": bst["max_in_window"],
                    "text": f"Burst: {bst['max_in_window']} reports within {p.window_minutes:g} min "
-                           f"(about {bst['rate_vs_normal']:g}x the assumed normal rate). "
+                           f"(about {bst['rate_vs_normal']:g}x this DMA's usual rate of {bst['normal_rate_per_hour']:.2f} reports/hour, "
+                           f"{'from the generated report history' if bst['rate_source'] == 'history' else 'default value'}). "
                            "A burst alone is not proof of a physical loss."})
     if unclear:
         why = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in unclear_why.most_common())
@@ -230,7 +253,7 @@ def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, C
                            "and are not counted."})
     return {"dma_id": dma_id, "role": ROLE, "version": VERSION, "as_of": as_of, "score": round(score, 3),
             "evidence": ev, "freshness": freshness, "confidence": conf,
-            "details": {"total_reports": n_total, "reports_before_repair": before_repair, "unique_messages": n_unique, "echo_ratio": echo,
+            "details": {"total_reports": n_total, "span_minutes": span_min, "reports_before_repair": before_repair, "unique_messages": n_unique, "echo_ratio": echo,
                         "supply_reports": len(supply), "supply_issues": len(issues), "issues": issues,
                         "severity": dict(sev), "unclear_reports": len(unclear), "unclear_reasons": dict(unclear_why),
                         "channels": channels, "social_share": round(social, 3), "burst": bst,
@@ -248,14 +271,18 @@ def run(conn: sqlite3.Connection, as_of: str | None = None, p: Params = PARAMS) 
     """Role 3 output for every DMA, highest score first (same contract as Role 1 / Role 2)."""
     from app.ingest.scenarios import get_as_of
     as_of = as_of or get_as_of(conn)
+    if not as_of:                                       # no data clock: nothing can be called 'current'
+        return [_empty(r[0], "", "No data clock: reports were not assessed.")
+                for r in conn.execute("SELECT dma_id FROM dma_master ORDER BY dma_id")]
     gaz = Gazetteer.from_connection(conn)
-    cleaned = clean_reports(load_reports(conn), gaz)
+    cleaned = [r for r in clean_reports(load_reports(conn), gaz) if _ts_ok(r.ts)]   # unreadable times are skipped
     by_id = {r.report_id: r for r in cleaned}
     dmas = [r[0] for r in conn.execute("SELECT dma_id FROM dma_master ORDER BY dma_id")]
     repaired = {r[0]: r[1] for r in conn.execute(
         "SELECT dma_id, MAX(closed_at) FROM work_orders WHERE status = 'closed' AND closed_at IS NOT NULL "
         "AND closed_at <= ? AND resolution_code LIKE '%repaired' GROUP BY dma_id", (as_of,))}
-    out = [assess_dma(d, cleaned, by_id, gaz, as_of, p, repaired.get(d)) for d in dmas]
+    rates = _normal_rates(conn, p)
+    out = [assess_dma(d, cleaned, by_id, gaz, as_of, p, repaired.get(d), rates.get(d)) for d in dmas]
     return sorted(out, key=lambda o: (-o["score"], o["dma_id"]))
 
 
@@ -265,7 +292,7 @@ def unassigned(conn: sqlite3.Connection, as_of: str | None = None) -> list[dict[
     as_of = as_of or get_as_of(conn)
     gaz = Gazetteer.from_connection(conn)
     return [{"report_id": r.report_id, "ts": r.ts, "text": r.text_raw, "reason": r.review_reason}
-            for r in clean_reports(load_reports(conn), gaz) if r.dma_id is None and r.ts <= as_of]
+            for r in clean_reports(load_reports(conn), gaz) if r.dma_id is None and _ts_ok(r.ts) and as_of and r.ts <= as_of]
 
 def resolved_reports(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """Per-report DMA resolution for the API / UI.
@@ -281,6 +308,7 @@ def resolved_reports(conn: sqlite3.Connection) -> list[dict[str, Any]]:
                     "language": c.lang_detected, "language_label": row["language"], "landmark": row["landmark"],
                     "dma_id_hint": row["dma_id_hint"], "lat": row["lat"], "lon": row["lon"],
                     "duplicate_of": row["duplicate_of"], "resolved_dma_id": c.dma_id, "map_method": c.map_method,
-                    "map_confidence": c.map_confidence, "review_flag": int(c.needs_review),
-                    "review_reason": c.review_reason})
+                    "map_confidence": c.map_confidence,
+                    "review_flag": int(c.needs_review or not _ts_ok(row["ts"])),
+                    "review_reason": c.review_reason or (None if _ts_ok(row["ts"]) else "unparseable_time")})
     return out

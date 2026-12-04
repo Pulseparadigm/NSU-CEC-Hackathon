@@ -25,11 +25,19 @@ def crews_on_shift(conn: sqlite3.Connection, as_of: str) -> list[dict[str, Any]]
     out = []
     for c in conn.execute("SELECT * FROM crews ORDER BY crew_id"):
         reason = None
-        if c["status"] != "available":
+        cap = c["max_jobs_per_shift"]
+        capacity = int(cap) if isinstance(cap, (int, float)) and cap > 0 else 0
+        if not as_of:
+            reason = "no data clock"
+        elif c["status"] != "available":
             reason = f"status is {c['status']}"
+        elif not c["shift_start"] or not c["shift_end"]:
+            reason = "no shift times"
         elif not (c["shift_start"] <= as_of < c["shift_end"]):
             reason = "outside shift hours"
-        out.append({"crew_id": c["crew_id"], "crew_type": c["crew_type"], "capacity": c["max_jobs_per_shift"],
+        elif capacity == 0:
+            reason = "no job capacity"
+        out.append({"crew_id": c["crew_id"], "crew_type": c["crew_type"], "capacity": capacity,
                     "usable": reason is None, "unusable_reason": reason})
     return out
 

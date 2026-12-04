@@ -18,7 +18,7 @@ import json
 import sqlite3
 from typing import Any, Iterable
 
-from . import policy
+from . import explain, policy
 
 # Same labels as app/contracts.py (API branch). Used only when that module is not importable.
 _PATTERN_LABELS = {
@@ -235,7 +235,7 @@ def to_queue_item(i: dict[str, Any], schedule: dict[str, Any], rank: int, labels
         "caveats": caveats,
         "alternatives": [f"{a['option']} - {a['status']}: {a['why']}" for a in i["alternatives"]],
         "human_decisions": [h[0].upper() + h[1:] for h in i["human_decides"]],
-        "explanation_en": _explanation(i), "alert_bn": None,
+        "explanation_en": explain.explanation_en(i), "alert_bn": explain.alert_bn(i),
     }
 
 
