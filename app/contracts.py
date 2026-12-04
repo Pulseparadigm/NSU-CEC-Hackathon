@@ -22,6 +22,12 @@ from pydantic import BaseModel, Field
 # Confirmed by the user: the only allowed outcomes when a case is resolved. They are the labels a utility
 # would later use to check and re-fit the rules (see GET /outcomes). Free text is rejected.
 CASE_OUTCOMES = ("leak_confirmed", "no_leak_found", "billing_error", "false_alarm")
+
+
+def case_outcome_from_work_order(code: str | None) -> str | None:
+    """Work orders use the data pack's own codes (e.g. 'leak_repaired'); a case may only hold one of CASE_OUTCOMES.
+    A repaired leak is a confirmed leak; any other code is not guessed (None = no label)."""
+    return "leak_confirmed" if (code or "").endswith("repaired") else None
 POLICY_VERSION = "fusion_v1"
 MODEL_VERSION = "roles-0.1"
 

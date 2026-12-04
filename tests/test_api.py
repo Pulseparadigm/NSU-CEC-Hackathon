@@ -261,3 +261,30 @@ def test_bangla_alert_quotes_report_counts_in_scenario_b(client):
     client.post("/scenarios/B/replay")
     dhn = item(client.get("/queue").json(), "DMA-DHN-003")
     assert "১০টি" in dhn["alert_bn"] and "৬টি" in dhn["alert_bn"]       # 10 posts, 6 unique messages
+
+
+# ---------------------------------------------------------------- ONE list of case outcomes (backend = UI = scenario E)
+def test_the_ui_outcome_list_is_the_backend_list():
+    import re
+    from pathlib import Path
+    from app.contracts import CASE_OUTCOMES
+    js = (Path(__file__).resolve().parent.parent / "app" / "ui" / "app.js").read_text(encoding="utf-8")
+    block = re.search(r"const RESOLUTION = \{(.*?)\};", js, re.S).group(1)
+    assert set(re.findall(r"(\w+):\s*\"", block)) == set(CASE_OUTCOMES)
+
+
+def test_scenario_e_closes_the_linked_case_with_an_allowed_outcome_and_it_is_exported(client):
+    from app.contracts import CASE_OUTCOMES
+    case = client.post("/cases", json={"dma_id": "DMA-GUL-014", "owner": ACTOR, "assignee": "CREW-N1",
+                                       "linked_wo_id": "WO-8831", "actor": ACTOR}).json()
+    client.post("/scenarios/E/replay")
+    closed = client.get(f"/cases/{case['case_id']}").json()
+    assert closed["status"] == "closed" and closed["resolution_code"] in CASE_OUTCOMES   # leak_repaired -> leak_confirmed
+    assert [r["outcome"] for r in client.get("/outcomes").json()] == [closed["resolution_code"]]
+    audit = client.get("/audit", params={"entity_type": "case", "entity_id": case["case_id"]}).json()
+    assert any(a["details"].get("resolution_code") == "leak_repaired" for a in audit)   # the original code is kept in the audit
+
+
+def test_work_order_codes_map_to_outcomes_without_guessing():
+    from app.contracts import case_outcome_from_work_order as m
+    assert m("leak_repaired") == "leak_confirmed" and m("meter_replaced") is None and m(None) is None

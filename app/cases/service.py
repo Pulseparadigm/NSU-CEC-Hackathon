@@ -132,8 +132,9 @@ OUTCOME_COLUMNS = ["case_id", "dma_id", "outcome", "alerted_as_of", "pattern", "
 def outcome_rows(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """One labelled row per resolved/closed case: what the roles said at alert time + the confirmed outcome."""
     out = []
-    for r in conn.execute("SELECT * FROM cases WHERE resolution_code IS NOT NULL AND status IN ('resolved','closed') "
-                          "ORDER BY case_id"):
+    marks = ",".join("?" * len(CASE_OUTCOMES))      # only the four confirmed outcomes count as labels
+    for r in conn.execute(f"SELECT * FROM cases WHERE resolution_code IN ({marks}) AND status IN ('resolved','closed') "
+                          "ORDER BY case_id", CASE_OUTCOMES):
         snap = json.loads(r["snapshot"] or "{}")
         roles = snap.get("role_scores", {})
         out.append({"case_id": r["case_id"], "dma_id": r["dma_id"], "outcome": r["resolution_code"],
