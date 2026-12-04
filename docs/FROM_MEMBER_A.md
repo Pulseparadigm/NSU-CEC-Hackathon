@@ -138,8 +138,8 @@ The only leak-plus-surge miss in both my 140 cases and B's 600: the surge is +6.
 A blind test set for Role 3 (`data/eval/teammate_blind.csv`, ~30 human-written reports, written without looking at the lexicon) so we have one honest accuracy number. Note for B: `scripts/eval_complaints.py` expects `expected_kind` / `expected_subtype`, but the guide's format is `text,language,label,note`. I'll convert when I run it.
 
 ## 7. Blind test result for Role 3 (`data/eval/teammate_blind.csv`, 30 texts)
-Written by Claude for Member A **without looking at** `app/roles/reports/lexicon.py` (so not truly blind; marked
-"written by Claude" in the `note` column). 10 bn, 10 banglish, 10 en; 6 per label; 6 "other" traps.
+AI-generated for Member A **without looking at** `app/roles/reports/lexicon.py` (so not truly blind; marked
+"AI-generated" in the `note` column). 10 bn, 10 banglish, 10 en; 6 per label; 6 "other" traps.
 Scored with `app.roles.reports.lexicon.classify` on `main` 78509ee. Label mapping: no_water / low_pressure / vague ->
 kind `supply` with the same subtype; waterlogging -> `unclear/waterlogging`; other -> `unclear`, any subtype except waterlogging.
 

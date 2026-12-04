@@ -89,6 +89,6 @@ Still open (people, not code): merge decision; B to review the edit to `tests/te
 - Everything from Member A is in `main`; 475 tests pass on `main`; CI green on Ubuntu, macOS, Windows + Docker.
 - Today's A fixes: Banglish reports labelled `mixed` (13a4d3b); natural Bangla place endings (4259ae3); Role 2 skips pressure events without a value and names them in the evidence (664e56a, de607ee); `field_crew` etc. defined in `simulate.py` (4ee5510); Role 1 `ts <= as_of` edge tested.
 - Results: Role 1 139/140 simulated cases (only miss SIM-0018: +6.5 % surge on top of a leak, 2.72 sd vs the 3 sd rule, kept on purpose; still the only leak+surge miss in B's 600-case tuning, 99.3 %).
-- Reviews for the team: B's Bangla alerts (5 fixes, applied); 757 report language labels checked (only Data_Pack RPT-1003/1010/1020 doubtful, kept as given); blind set `data/eval/teammate_blind.csv` (30 texts, Claude-written without seeing the lexicon): rules 17/30 = 57 %, Bangla script 3/10.
+- Reviews for the team: B's Bangla alerts (5 fixes, applied); 757 report language labels checked (only Data_Pack RPT-1003/1010/1020 doubtful, kept as given); blind set `data/eval/teammate_blind.csv` (30 texts, AI-generated without seeing the lexicon): rules 17/30 = 57 %, Bangla script 3/10.
 - All A notes for the team: `docs/FROM_MEMBER_A.md`. Data method: `docs/DATA_NOTE.md`.
 - Open (people): close PR #4 (superseded by PR #5); rehearse demo on `main` (`python run.py --reset`, then rejects, GUL-014 history, scenario C).

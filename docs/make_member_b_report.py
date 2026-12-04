@@ -265,7 +265,7 @@ S += [P("8. Where AI is (and is not) used", H1),
         "requirements-model.txt. torch and transformers are imported lazily and are not in the Docker image, so the platform runs unchanged without them. "
         "The model is <b>on by default</b> whenever the folder models/muril_complaints/ exists (COMPLAINT_MODEL=off switches it off); a fresh clone or the Docker image has no weights and then uses the keyword rules; "
         "it is wired into Role 3 as a <b>second opinion, on by default when the weights exist</b> (classify_many in model_classifier.py; Role 3 shows which classifier ran in details.classifier). Any model error falls back to the keyword rules. With the pre-fixed 0.5 threshold it changes no label yet, so results are identical with it on or off today."),
-      P("<b>Training.</b> 360 texts (72 per label, 120 each in Bangla, Banglish and English), written and labelled by Claude, not real citizens. Run 1 (5 epochs, lr 3e-5) "
+      P("<b>Training.</b> 360 texts (72 per label, 120 each in Bangla, Banglish and English), AI-generated and AI-labelled, not real citizens. Run 1 (5 epochs, lr 3e-5) "
         "under-trained: training loss only fell from 1.61 to 1.51 (1.61 is guessing). Run 2 (8 epochs, lr 5e-5) was chosen from the <i>training</i> loss, never from the test score."),
       table([["Blind test: 30 unseen texts", "Right", "Banglish", "Bangla script", "English"],
              ["Keyword rules", "17/30 = 57%", "6/10", "3/10", "8/10"],
@@ -279,7 +279,7 @@ S += [P("8. Where AI is (and is not) used", H1),
            "On the set the rules were written from the rules win (97% vs 81%), as expected: that set flatters them.",
            "The hybrid rule was fixed before looking at results, and it never uses the model: the model's probabilities are all 0.30-0.34 (five classes, 0.2 is guessing), "
            "below the 0.5 threshold. The model is <b>under-confident, not wrong</b>. Lowering the threshold after seeing the test would be tuning on the test set, so it was not done.",
-           "Only 30 blind texts: one text is 3.3 points and the uncertainty on 80% is roughly +/-15 points. Training and test texts were both written by Claude, "
+           "Only 30 blind texts: one text is 3.3 points and the uncertainty on 80% is roughly +/-15 points. Training and test texts were both AI-generated, "
            "so real citizen wording may be harder. This is promising, not proven.",
            "Not yet done: XLM-R base; training on your teammate's real labelled texts; a larger blind set; a hybrid rule fixed from the dev data and scored once on the blind set."]),
       P("<b>Git.</b> Code, training data, scripts and results are in git. The 950 MB weights are not: GitHub rejects files over 100 MB, and models/ is gitignored. "

@@ -3,7 +3,7 @@
 Run:  python scripts/make_training_texts.py
 
 Honest notes (also written into every row's `note` column):
-- The texts are written by Claude, not by citizens. They are for TRAINING only.
+- The texts are AI-generated, not written by citizens. They are for TRAINING only.
 - data/eval/teammate_blind.csv (30 texts) is the TEST set: none of its sentences may appear here (checked below).
 - Labels: no_water, low_pressure, vague, waterlogging, other (non-water complaints and traps such as gas, power, bills).
 Every core sentence is combined with a place / time wrapper at random so the model does not learn place names.
@@ -124,7 +124,7 @@ def build() -> list[dict]:
             for text in variants:
                 if text not in seen:
                     seen.add(text)
-                    rows.append({"text": text, "language": lang, "label": label, "note": "written by Claude for training"})
+                    rows.append({"text": text, "language": lang, "label": label, "note": "AI-generated synthetic text for training"})
     rng.shuffle(rows)
     return rows
 

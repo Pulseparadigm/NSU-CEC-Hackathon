@@ -29,7 +29,7 @@ and requires a fallback if a model is unavailable.
 1. Score on `data/eval/complaint_eval.csv` using `scripts/eval_complaints.py`: rules only, each model, and rules + model.
 2. Report accuracy overall **and per language** (bn / en / banglish), plus seconds per report and size on disk.
 3. Keep a **blind set**: a teammate writes about 30 new short reports without looking at the keyword list, and the
-   comparison is repeated on those. (The current set was written by Claude together with the rules, so it flatters them.)
+   comparison is repeated on those. (The current set was AI-generated together with the rules, so it flatters them.)
 4. Choose the model only if it beats the rules on the blind set, especially on Banglish; otherwise keep rules only and
    say so honestly in the documentation.
 
@@ -51,7 +51,7 @@ so 94% is optimistic; expect lower on a blind set.
 - Ready to use as they are: `multilingual-e5-small/base`, `LaBSE`, `bge-m3` (embeddings compared with example phrases) and the `mDeBERTa` zero-shot classifier.
 - Would need fine-tuning (we have about 63 labels, not enough): `XLM-R`, `MuRIL`, `BanglaBERT`, `BanglishBERT`.
 
-## Observation from Member B (own experience, NOT verified by Claude)
+## Observation from Member B (own experience, NOT independently verified)
 The `csebuetnlp` models (BanglaBERT family) handle Banglish better than the general multilingual models, but they cannot
 handle English. Their cards do not mention romanized Bangla, so this is a hypothesis to test on the blind set.
 Possible design if it holds: use the existing language detector to **route** each report - Bangla / Banglish text to
@@ -81,7 +81,7 @@ Recommended plan: fine-tune MuRIL and XLM-R on the same labelled texts, compare 
 
 ## Result: fine-tuned MuRIL (google/muril-base-cased, Apache-2.0), measured 2026-12-04
 
-Code: `scripts/make_training_texts.py` (360 training texts, 72 per label, 120 per language, written by Claude and labelled by Claude, NOT real citizen text),
+Code: `scripts/make_training_texts.py` (360 training texts, 72 per label, 120 per language, AI-generated and AI-labelled, NOT real citizen text),
 `scripts/train_complaint_model.py` (CPU, 8 epochs, lr 5e-5, batch 16, max 64 tokens, seed 13), `scripts/eval_complaint_model.py`,
 `app/roles/reports/model_classifier.py` (lazy torch import; used only if `models/muril_complaints/` exists AND `COMPLAINT_MODEL=muril`).
 Extra packages are in `requirements-model.txt` (not in the Docker image or `requirements.txt`). **Weights (950 MB) are not in git** (GitHub's file limit is 100 MB;
@@ -103,7 +103,7 @@ What this says, honestly:
 - On the set the rules were written from, the rules win (97% vs 81%), as expected.
 - The hybrid never uses the model: its probabilities are all 0.30-0.34 (five classes, so 0.2 is guessing), always below the fixed 0.5 threshold. The model is **under-confident, not
   wrong**: it needs more or better training data, not a lower threshold chosen by looking at the test set (that would tune on the test).
-- Only 30 blind texts: one text is 3.3 points, and the uncertainty on 80% is roughly +/-15 points. Training and test texts were both written by Claude, so real
+- Only 30 blind texts: one text is 3.3 points, and the uncertainty on 80% is roughly +/-15 points. Training and test texts were both AI-generated, so real
   citizen wording may be harder. Treat this as promising, not proven.
 - The model is **wired into Role 3 as a second opinion and ON by default whenever `models/muril_complaints/` exists** (`classify_many` in `model_classifier.py`; `COMPLAINT_MODEL=off` switches it off). A fresh clone or the Docker image has no weights, so there it uses the keyword rules; mount or rebuild the weights to switch it on. With the pre-fixed 0.5 threshold it changes no label yet (0 of 30 blind texts reach p >= 0.5), so the ranking is identical with it on or off today (checked on scenario B: the model ran on all 10 texts, priority 0.1189 and confidence 0.60 unchanged). Any model error falls back to the keyword rules. Role 3's output shows which classifier ran (`details.classifier`).
 Next steps that would change the picture: your teammate's real labelled texts for training and a larger blind set; more epochs or data until probabilities

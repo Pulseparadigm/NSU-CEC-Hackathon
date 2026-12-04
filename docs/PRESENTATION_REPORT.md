@@ -91,7 +91,7 @@ Everything generated is labelled, seeded (so every machine gets the same rows), 
 | **Background citizen reports** | **601 reports**, 4 Nov to 27 Nov | The normal report rate per area (Role 3's baseline) | Separate table `report_history`, never in the live queue |
 | **Injected events** (to test detectors) | 4 meter events (a billing batch in BRD-005, a short leak in MOT-012, an `estimated` day in UTT-011, an `interpolated` day in MDP-019) + 2 report clusters | Detector tests | Labels only in `validation_labels` |
 | **Simulated cases** | **600** (leak, billing artifact, demand surge, leak plus surge, report flood, stale leak, normal), plus Roza's separate 140-case check | Checking and tuning the fusion | Labels stay in Python, never written to the database; 420 tuning / 180 held out |
-| **Complaint texts for the MuRIL model** | **360** training texts (5 labels x Bangla, Banglish, English) | Fine-tuning | Written by Claude, marked as such |
+| **Complaint texts for the MuRIL model** | **360** training texts (5 labels x Bangla, Banglish, English) | Fine-tuning | AI-generated, marked as such |
 | **Labelled test texts** | **63** development texts and **30** unseen texts | Measuring the report classifier | The 30 unseen texts were never used for training |
 
 **Noise model for the meter history** (so normal days vary realistically):
@@ -290,7 +290,7 @@ The problem statement gives weights out of 100. Marks are for the judges to give
 
 - **All data is synthetic.** Results show the pipeline behaves as designed, not that it would be accurate on a real network.
 - **The weights are judgment defaults** with a sensitivity check, not learned values. Learning them needs confirmed field outcomes, which the case workflow now collects.
-- **The keyword rules reach about 57% on unseen wording** (weakest on Bangla script). MuRIL reaches 80% on the same test, but it is a second opinion that is on by default only where the weights exist (not in the live demo, which uses the rules), and it changes no ranking result yet. Both the training and test texts were written by Claude, not by citizens.
+- **The keyword rules reach about 57% on unseen wording** (weakest on Bangla script). MuRIL reaches 80% on the same test, but it is a second opinion that is on by default only where the weights exist (not in the live demo, which uses the rules), and it changes no ranking result yet. Both the training and test texts were AI-generated, not by citizens.
 - **The load test** used mostly idle connected dashboards (about 1,200 requests per second in total), with client and servers on one laptop, and it did not include writes.
 - **Not yet done:** a full browser check of every screen, a GitHub CI run on this exact state, and a clean-machine run on Windows.
 - **No login** on the live demo, so share the link only with the people who need it. Free instances sleep and reset on restart.

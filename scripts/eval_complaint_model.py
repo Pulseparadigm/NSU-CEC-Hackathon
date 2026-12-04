@@ -3,7 +3,7 @@
 Run:  python scripts/eval_complaint_model.py
 
 Test sets
-  data/eval/teammate_blind.csv   30 unseen texts (Claude-written for Member A, never used for training): the main number
+  data/eval/teammate_blind.csv   30 unseen texts (AI-generated for Member A, never used for training): the main number
   data/eval/complaint_eval.csv   63 texts the keyword rules were built on (flatters the rules; shown for reference only)
 
 Hybrid rule (fixed BEFORE looking at any result, so it is not tuned on the test set):

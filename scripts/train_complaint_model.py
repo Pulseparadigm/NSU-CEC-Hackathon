@@ -2,7 +2,7 @@
 
 Run:  python scripts/train_complaint_model.py            (downloads the base model into HF_HOME on first use)
 
-Training data : data/eval/complaint_train.csv   (Claude-written, labelled; see scripts/make_training_texts.py)
+Training data : data/eval/complaint_train.csv   (AI-generated, labelled; see scripts/make_training_texts.py)
 Test data     : data/eval/teammate_blind.csv    (NEVER used here; scored by scripts/eval_complaint_model.py)
 Output        : models/muril_complaints/        (weights are NOT committed to git: models/ is gitignored)
 
@@ -70,7 +70,7 @@ def main() -> None:
     tok.save_pretrained(OUT_DIR)
     (OUT_DIR / "training_info.json").write_text(json.dumps(
         {"base": BASE, "labels": LABELS, "epochs": EPOCHS, "lr": LR, "batch": BATCH, "max_len": MAX_LEN, "seed": SEED,
-         "train_texts": len(rows), "train_file": TRAIN_CSV.name, "note": "trained on Claude-written texts; test = teammate_blind.csv"},
+         "train_texts": len(rows), "train_file": TRAIN_CSV.name, "note": "trained on AI-generated texts; test = teammate_blind.csv"},
         indent=2), encoding="utf-8")
     print(f"saved to {OUT_DIR.relative_to(ROOT)}", flush=True)
 

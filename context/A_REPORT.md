@@ -42,7 +42,7 @@ in B's 600-case test it is still the only leak-plus-surge miss.
 - **Bugs found in others' code:** fusion called Role 1 without the time (fixed by B); B and C had different case
   outcome lists (fixed by B); B's keyword list missed phrases such as "আস্তে আসে" and "ড্রেন উপচে" (B added 12 words).
 - **Blind test of B's Role 3:** keyword rules 17/30 (57 %) on new wording vs 94 % on B's own set; Bangla script 3/10.
-  This is the honest number to report. (Written by Claude without seeing the lexicon, so not fully blind.)
+  This is the honest number to report. (AI-generated without seeing the lexicon, so not fully blind.)
 
 ## 5. Open items
 | Item | Who |
