@@ -267,3 +267,12 @@ def test_no_ground_truth_and_safe_wording():
         assert "ground_truth" not in text and "validation_labels" not in text, f
         for banned in ("theft", "illegal", "culprit"):
             assert banned not in text, (f, banned)
+
+
+def test_reports_before_a_completed_repair_are_not_counted():
+    c = connect(":memory:")
+    rebuild(c, scenarios=["E"])           # WO-8831 closed 2025-12-01T20:15Z; GUL reports were sent 16:05-16:14Z
+    o = out(c, GUL, as_of="2025-12-02T00:00:00Z")
+    c.close()
+    assert o["details"]["total_reports"] == 0 and o["details"]["reports_before_repair"] == 3
+    assert "before the repair" in o["evidence"][0]["text"] and o["score"] == 0.0

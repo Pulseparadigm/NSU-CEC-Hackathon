@@ -109,20 +109,29 @@ def _burst(rs: list[CleanedReport], p: Params) -> dict[str, Any]:
             "rate_vs_normal": round(rate / p.normal_rate_per_hour, 1) if best else 0.0}
 
 
-def _empty(dma_id: str, as_of: str, why: str) -> dict[str, Any]:
+def _empty(dma_id: str, as_of: str, why: str, before_repair: int = 0) -> dict[str, Any]:
     return {"dma_id": dma_id, "role": ROLE, "version": VERSION, "as_of": as_of, "score": 0.0,
             "evidence": [{"code": "no_recent_reports", "text": why}], "freshness": "none", "confidence": 0.5,
-            "details": {"total_reports": 0, "lexicon_status": LEXICON_STATUS}}
+            "details": {"total_reports": 0, "reports_before_repair": before_repair, "lexicon_status": LEXICON_STATUS}}
 
 
 # ------------------------------------------------------------------ assessment
 def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, CleanedReport], gaz: Gazetteer,
-               as_of: str, p: Params = PARAMS) -> dict[str, Any]:
+               as_of: str, p: Params = PARAMS, repaired_at: str | None = None) -> dict[str, Any]:
     now = parse_ts(as_of)
     since = now - timedelta(hours=p.lookback_hours)
     rs = [r for r in reports if r.dma_id == dma_id and since <= parse_ts(r.ts) <= now]
+    # reports sent before a completed repair describe the old problem, not the current one
+    before_repair = 0
+    if repaired_at:
+        keep = [r for r in rs if parse_ts(r.ts) > parse_ts(repaired_at)]
+        before_repair, rs = len(rs) - len(keep), keep
     if not rs:
-        return _empty(dma_id, as_of, f"No reports mapped to this DMA in the last {p.lookback_hours:g} h.")
+        why = f"No reports mapped to this DMA in the last {p.lookback_hours:g} h."
+        if before_repair:
+            why = (f"{before_repair} report(s) were sent before the repair closed at {repaired_at}; "
+                   "they describe the old problem and are not counted.")
+        return _empty(dma_id, as_of, why, before_repair)
 
     cls = {r.report_id: classify(r.text_raw) for r in rs}
     dd = group_messages(rs, all_by_id, {dma_id: gaz.place_tokens(dma_id)}, p.window_minutes, p.sim_threshold)
@@ -215,9 +224,13 @@ def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, C
         ev.append({"code": "report_review", "value": len(review),
                    "text": f"{len(review)} report(s) need review (location or mapping uncertain): {', '.join(review)}."})
 
+    if before_repair:
+        ev.append({"code": "report_predates_repair", "value": before_repair,
+                   "text": f"{before_repair} earlier report(s) were sent before the repair closed at {repaired_at} "
+                           "and are not counted."})
     return {"dma_id": dma_id, "role": ROLE, "version": VERSION, "as_of": as_of, "score": round(score, 3),
             "evidence": ev, "freshness": freshness, "confidence": conf,
-            "details": {"total_reports": n_total, "unique_messages": n_unique, "echo_ratio": echo,
+            "details": {"total_reports": n_total, "reports_before_repair": before_repair, "unique_messages": n_unique, "echo_ratio": echo,
                         "supply_reports": len(supply), "supply_issues": len(issues), "issues": issues,
                         "severity": dict(sev), "unclear_reports": len(unclear), "unclear_reasons": dict(unclear_why),
                         "channels": channels, "social_share": round(social, 3), "burst": bst,
@@ -239,7 +252,10 @@ def run(conn: sqlite3.Connection, as_of: str | None = None, p: Params = PARAMS) 
     cleaned = clean_reports(load_reports(conn), gaz)
     by_id = {r.report_id: r for r in cleaned}
     dmas = [r[0] for r in conn.execute("SELECT dma_id FROM dma_master ORDER BY dma_id")]
-    out = [assess_dma(d, cleaned, by_id, gaz, as_of, p) for d in dmas]
+    repaired = {r[0]: r[1] for r in conn.execute(
+        "SELECT dma_id, MAX(closed_at) FROM work_orders WHERE status = 'closed' AND closed_at IS NOT NULL "
+        "AND closed_at <= ? AND resolution_code LIKE '%repaired' GROUP BY dma_id", (as_of,))}
+    out = [assess_dma(d, cleaned, by_id, gaz, as_of, p, repaired.get(d)) for d in dmas]
     return sorted(out, key=lambda o: (-o["score"], o["dma_id"]))
 
 

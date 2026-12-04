@@ -37,6 +37,7 @@ Output: `app/contracts.py` (Pydantic models) + stubs so nobody waits on anyone.
 | 1:30-2:15 | **Role 3** dedup + burst detection: `duplicate_of` + TF-IDF/time similarity; unique complaints, echo ratio, burst flag | Scenario B: 10 posts -> about 3 unique complaints, burst flagged |
 | 2:15-3:15 | **Role 4** impact ranker: critical sites within ~400 m, population, NRW kL/day band, SLA, crew type + capacity (CREW-N1 max 2 jobs) | Score + factor breakdown per DMA |
 | 3:15-4:15 | **Fusion policy** with the rule table in `03_PLAN_AND_DECISIONS.md`; emits `confidence` and `review_required`; stale/offline cap; rank freeze with timestamp; role-down handling; fallback ranker | B -> verification-first; C -> capped confidence + frozen rank |
+| after fusion (if time) | **Tuning:** sensitivity check of weights/caps; calibration on simulated cases from Member A's generator (never `ground_truth_tag`); true rank-freeze snapshot; fine-tune BanglishBERT once the teammate's labelled texts exist (rules stay as fallback) | Stability table; new weights adopted only if clearly better; model kept only if it beats rules on the blind set |
 | 4:15-5:00 | Explanations: templates from stored numbers only; alternatives considered; English text + Bangla alert sample; safe wording check | Each queue item has evidence, caveat, next step |
 | 5:00-5:45 | Tests for fusion rules A-E and for each role switched off; policy + model version string | pytest green |
 | 5:45-6:15 | Responsible-design note (human review boundaries, false positives, limits) | `docs/RESPONSIBLE_DESIGN.md` done |
