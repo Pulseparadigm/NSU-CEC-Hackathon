@@ -15,11 +15,12 @@ Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "P
 - [ ] NO application code written yet. Start at "0:00-0:45" in `03_PLAN_AND_DECISIONS.md`.
 
 ## Requirements added by the user
+- **Run the system in Docker** (primary deploy path, `docker compose up --build`); `python run.py` is the no-Docker fallback.
 - **Cross-platform (Windows/macOS/Linux)** - see "CROSS-PLATFORM REQUIREMENT" in `03_PLAN_AND_DECISIONS.md`. `docs/make_summary.py` is already path-independent.
 - PDF rendering to PNG works here via PyMuPDF (`import pymupdf`), output to `.tmp/pages/` - use it to visually check generated PDFs.
 
 ## Open questions for the user
-- Docker is not installed; Docker Desktop stores data on C: by default (conflicts with the D:-only rule). Run-script-only vs install Docker and relocate its data?
+- **Docker must be installed by the user** (needs admin; I won't install it). Docker Desktop keeps its disk image on C: by default, which conflicts with the D:-only rule. Fix: install, then Settings > Resources > Advanced > *Disk image location* = a folder on D: (WSL2 backend: or `wsl --export/--import` docker-desktop-data to D:). Alternative: Docker Engine inside a WSL distro placed on D:. Waiting for the user's choice/confirmation.
 - Team size / do teammates need to run it? UI language (English UI + Bangla alert sample is the default plan).
 
 ## Gotchas

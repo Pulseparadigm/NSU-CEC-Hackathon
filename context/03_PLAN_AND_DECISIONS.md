@@ -11,8 +11,9 @@
 The project must run on Windows, macOS and Linux. Rules for all code and docs:
 - Pure Python + web stack only; no OS-specific dependencies. Dev machine is Windows, but never assume it.
 - Use `pathlib` and relative paths from the project root; **no hard-coded `D:\` or `C:\` paths in code, configs or docs** (the D:-only rule in CLAUDE.md is about *this* machine's environment variables, not the code).
-- Single entry point `python run.py` (cross-platform launcher: creates/uses venv, loads Data_Pack, starts API+UI). Do NOT make PowerShell/bash the only way to start. Thin `run.ps1`/`run.sh` wrappers are optional.
-- `docker compose up` is the second documented path (identical on all OSes); Dockerfile uses a slim Python image.
+- **PRIMARY deploy path = Docker (user decision 2026-12-04): `docker compose up --build`** - identical on Windows/macOS/Linux and is what the judges' "reproducible launch" check should use. Dockerfile on a slim Python image; compose also starts Prometheus (+ optional Grafana) for observability and a `loadtest` profile (Locust). Data_Pack is mounted read-only; SQLite lives in a named volume; config via `.env`; container healthcheck hits `/health`; non-root user; pinned versions.
+- Fallback path (no Docker, also used for fast dev on this machine): `python run.py` (cross-platform launcher: venv, loads Data_Pack, starts API+UI). Never make PowerShell/bash the only way to start; `run.ps1`/`run.sh` wrappers optional.
+- Same code, same config in both paths: only env vars differ (`DATA_DIR`, `DB_PATH`, `PORT`). Add a compose smoke test to CI.
 - Paths via env vars with relative defaults (e.g. `DATA_DIR`, `DB_PATH`); config in `.env` (see `.env.example`, never commit real secrets).
 - Open files with explicit `encoding="utf-8"` (Bangla text!); normalise line endings; tests must pass on all three OSes (CI matrix on GitHub Actions: ubuntu, windows, macos).
 - Pin dependency versions in `requirements.txt` before submission.
@@ -46,7 +47,7 @@ New -> Assigned -> In progress -> Escalated -> Resolved/Closed. Every transition
 invalid ingest reject+log; stale/offline per-DMA degraded mode; role-down toggle -> fallback ranker; DB issue -> cached read-only snapshot.
 
 ## Deploy / observe / test
-One documented run command (+ docker-compose file; **Docker is NOT installed here**, and Docker Desktop defaults to C: - unresolved, see STATUS). `/health`, `/ready`, `/metrics` (Prometheus), JSON logs with PII redaction, Locust load test on the prioritization API (report p50/p95 + errors) saved in `docs/`. Secrets only via `.env`.
+Primary: `docker compose up --build` (see CROSS-PLATFORM section). **Docker is NOT installed on the dev machine yet**, and Docker Desktop stores its disk image on C: by default - unresolved, see STATUS; until Docker works locally, develop with `python run.py` and write the Docker files carefully (untested files lose points). `/health`, `/ready`, `/metrics` (Prometheus), JSON logs with PII redaction, Locust load test on the prioritization API (report p50/p95 + errors) saved in `docs/`. Secrets only via `.env`.
 
 ## 7-hour timeline
 0:00-0:45 skeleton, SQLite, ingest+validation, history generator | 0:45-2:00 roles 1-3 | 2:00-3:00 impact ranker + fusion + crew-constrained picks + explanations | 3:00-4:00 API + cases + audit + scenario replay | 4:00-5:15 UI | 5:15-6:00 resilience, metrics, load test, run script | 6:00-7:00 docs + rehearse B and C.
