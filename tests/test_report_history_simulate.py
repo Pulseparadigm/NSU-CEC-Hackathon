@@ -86,3 +86,19 @@ def test_role1_on_simulated_cases():
                 assert t["confidence"] <= 0.5
                 assert hydraulic.assess_dma(c, case.dma_id, case.as_of)["freshness"] in ("stale", "offline")
     assert right >= 0.95 * len(cases)
+
+
+def test_generated_language_labels_match_script():
+    """bn = Bangla script, mixed = Banglish (Latin letters + Bangla words), en = English."""
+    import re
+    from app.ingest.simulate import make_cases
+    bangla = re.compile("[ঀ-৿]")
+    conn = connect(":memory:")
+    rebuild(conn)
+    rows = [(r["language"], r["text"]) for r in conn.execute("SELECT language, text FROM report_history")]
+    rows += [(r["language"], r["text"]) for c in make_cases(n=28) for r in c.reports]
+    for lang, text in rows:
+        assert (lang == "bn") == bool(bangla.search(text)), (lang, text)
+        if lang == "en":
+            assert not re.search(r"\b(pani|kom|nai|ashe|khub|sokal)\b", text), text
+    assert {"bn", "mixed", "en"} <= {lang for lang, _ in rows}

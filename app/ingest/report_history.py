@@ -15,7 +15,8 @@ Model (seeded per DMA, `report_history_v1`):
   average DMA), times spread over the day with an evening peak (16:00-20:00Z = 22:00-02:00 local is
   low; 02:00-06:00Z and 11:00-15:00Z = morning and evening local peaks are high)
 - mix: 45 % low pressure, 25 % no water, 15 % vague, 10 % waterlogging, 5 % other;
-  languages ~ 45 % Bangla, 30 % Banglish ("en" label, as in the Data_Pack), 25 % English;
+  languages ~ 45 % Bangla, 30 % Banglish (label "mixed": the schema allows it and Member B's
+  language check treats it as Banglish; the Data_Pack labels some Banglish "en", which B flags), 25 % English;
   channels app / call_center / social / ward_booth; 60 % carry coordinates near the DMA centroid
 Injected clusters (labels in validation_labels, source='generated_reports'):
 - DMA-MOT-012 2025-11-10..11: 9 extra supply complaints spread over 2 days while its generated
@@ -59,7 +60,7 @@ TEMPLATES = {  # category -> language -> texts ({bn}/{en} = landmark alias)
     },
     "waterlogging": {
         "bn": ["{bn} রাস্তায় জলাবদ্ধতা", "{bn} এ ড্রেন উপচে পড়ছে"],
-        "en": ["{en} rastay pani jome ase", "{en} drain overflow"],
+        "en": ["{en} rastay pani jome ase", "{en} e drain theke pani uthche"],
         "eng": ["Road flooded near {en}", "Drain overflowing at {en}"],
     },
     "other": {
@@ -69,8 +70,8 @@ TEMPLATES = {  # category -> language -> texts ({bn}/{en} = landmark alias)
     },
 }
 CATEGORY_P = {"low_pressure": 0.45, "no_water": 0.25, "vague": 0.15, "waterlogging": 0.10, "other": 0.05}
-LANG_P = {"bn": 0.45, "en": 0.30, "eng": 0.25}  # "en" = Banglish, labelled en as in the Data_Pack
-LANG_LABEL = {"bn": "bn", "en": "en", "eng": "en"}
+LANG_P = {"bn": 0.45, "en": 0.30, "eng": 0.25}  # template keys: "en" = Banglish, "eng" = English
+LANG_LABEL = {"bn": "bn", "en": "mixed", "eng": "en"}  # Banglish -> "mixed"
 CHANNEL_P = {"app": 0.3, "call_center": 0.25, "social": 0.35, "ward_booth": 0.1}
 
 REPORT_COLUMNS = ("report_id", "ts", "channel", "text", "language", "landmark", "dma_id_hint", "lat", "lon", "duplicate_of")
