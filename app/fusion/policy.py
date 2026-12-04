@@ -202,9 +202,14 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
         out_pattern, job, conflict = "report_driven_suspicion", "field_verification", True
         evidence = 0.5 * (r3["score"])
         review.append("citizen reports are not backed by night-flow or inflow signals")
-        narrative.append(f"{rep.get('total_reports')} reports arrived ({rep.get('unique_messages')} unique messages, "
-                         f"echo ratio {rep.get('echo_ratio')}) but the DMA's night flow and inflow are in their usual range. "
-                         "Verification comes first; hydraulic confidence is not raised.")
+        kinds = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in rep.get("severity", {}).items())
+        unclear = rep.get("unclear_reports", 0)
+        narrative.append(f"{rep.get('total_reports')} reports -> {rep.get('unique_messages')} unique messages "
+                         f"(echo ratio {rep.get('echo_ratio')}) -> {len(rep.get('severity', {}))} kinds of complaint ({kinds}) "
+                         f"-> {rep.get('supply_issues')} supply issue(s)"
+                         + (f"; {unclear} unclear report(s) are not counted" if unclear else "")
+                         + ". The DMA's night flow and inflow are in their usual range, so verification comes first "
+                           "and hydraulic confidence is not raised.")
         alts.append({"option": "physical leak", "status": "not supported", "why": "night flow and apparent loss are at baseline"})
         alts.append({"option": "viral / repeated posts", "status": "possible",
                      "why": f"echo ratio {rep.get('echo_ratio')}, {rep.get('social_share', 0):.0%} social media"})

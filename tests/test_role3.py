@@ -276,3 +276,24 @@ def test_reports_before_a_completed_repair_are_not_counted():
     c.close()
     assert o["details"]["total_reports"] == 0 and o["details"]["reports_before_repair"] == 3
     assert "before the repair" in o["evidence"][0]["text"] and o["score"] == 0.0
+
+
+def test_resolved_reports_replace_the_resolved_dma_id_and_review_flag_columns(conn):
+    add(conn, "T-1", "2025-12-01T17:00:00Z", "pani nai in Mirpur", hint="")
+    add(conn, "T-2", "2025-12-01T17:01:00Z", "Mirpur 10 e pani nai", hint="")
+    rows = {r["report_id"]: r for r in role3.resolved_reports(conn)}
+    assert rows["T-1"]["resolved_dma_id"] is None and rows["T-1"]["review_flag"] == 1       # bare Mirpur: never guessed
+    assert rows["T-2"]["resolved_dma_id"] == "DMA-MDP-007" and rows["T-2"]["review_flag"] == 0
+    assert rows["RPT-1001"]["resolved_dma_id"] == GUL and {"map_method", "map_confidence", "language"} <= set(rows["T-1"])
+
+
+def test_scenario_b_text_shows_the_full_breakdown():
+    from app.fusion import policy
+    c = connect(":memory:")
+    rebuild(c, scenarios=["B"])                 # with the generated history, so Role 1 has a baseline
+    res = policy.run(c)
+    c.close()
+    d = [i for i in res["queue"] if i["dma_id"] == DHN][0]
+    text = d["narrative"][0]
+    assert "10 reports -> 6 unique messages" in text and "3 kinds of complaint" in text
+    assert "6 no water" in text and "1 supply issue" in text and "1 unclear" in text

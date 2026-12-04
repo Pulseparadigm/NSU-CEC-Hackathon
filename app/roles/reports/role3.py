@@ -266,3 +266,21 @@ def unassigned(conn: sqlite3.Connection, as_of: str | None = None) -> list[dict[
     gaz = Gazetteer.from_connection(conn)
     return [{"report_id": r.report_id, "ts": r.ts, "text": r.text_raw, "reason": r.review_reason}
             for r in clean_reports(load_reports(conn), gaz) if r.dma_id is None and r.ts <= as_of]
+
+def resolved_reports(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """Per-report DMA resolution for the API / UI.
+
+    Replaces the old `resolved_dma_id` and `review_flag` columns: ambiguous or unknown places come back with
+    resolved_dma_id None and review_flag 1 (never guessed).
+    """
+    gaz = Gazetteer.from_connection(conn)
+    rows = load_reports(conn)
+    out = []
+    for row, c in zip(rows, clean_reports(rows, gaz)):
+        out.append({"report_id": row["report_id"], "ts": row["ts"], "channel": row["channel"], "text": row["text"],
+                    "language": c.lang_detected, "language_label": row["language"], "landmark": row["landmark"],
+                    "dma_id_hint": row["dma_id_hint"], "lat": row["lat"], "lon": row["lon"],
+                    "duplicate_of": row["duplicate_of"], "resolved_dma_id": c.dma_id, "map_method": c.map_method,
+                    "map_confidence": c.map_confidence, "review_flag": int(c.needs_review),
+                    "review_reason": c.review_reason})
+    return out
