@@ -64,3 +64,4 @@ Last updated: 2026-12-04 (by Claude, session 2 - Member C workstream). Newest en
 
 ## Branch layout update (Member B)
 - Work line is now `b/integrate` (C's c/db-unify + B's work), pushed to origin as `b/integrated` (new commits do not touch .github/workflows, so the token without workflow scope can push them). `b/reports-cleaning` (older, pushed) and `b/with-c-merge` (local) are superseded.
+- 2026-12-04 (branch b/integrate): tuning harness + sensitivity report done (docs/TUNING_REPORT.md, tests/test_tuning.py). No constants changed. Next: user decisions listed in the decision log; BanglishBERT after the labelled texts (needs C for Dockerfile/requirements).

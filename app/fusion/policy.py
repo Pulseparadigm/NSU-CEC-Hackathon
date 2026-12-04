@@ -32,6 +32,7 @@ REVIEW_BELOW = 0.5
 REPORT_SPIKE_SCORE = 0.3                  # Role 3 score from which reports count as a 'spike' for the conflict rule
 DEMAND_ONLY_CAP = 0.6                     # 'medium' confidence for a demand surge without a loss
 LOSS_AND_DEMAND_CAP = 0.8                 # 'medium-high' for a leak mixed with a demand surge
+FALLBACK_WEIGHTS = (0.7, 0.3)                # (SLA urgency, critical-site share) of the fallback ranker
 ACTION_MIN_PRIORITY = 0.1                 # below this an item stays on the watch list
 
 LOSS_PATTERNS = {"suspected_physical_loss", "suspected_loss_with_demand_surge"}
@@ -97,7 +98,7 @@ def _fallback_priority(conn, dma_id: str, as_of: str) -> float:
         sla_s = 0.2 if sla is None else 1.0 if sla <= 24 else 0.8 if sla <= 48 else 0.5 if sla <= 72 else 0.2
         urgency = max(urgency, sla_s)
     sites = conn.execute("SELECT COUNT(*) FROM critical_sites WHERE dma_id = ?", (dma_id,)).fetchone()[0]
-    return round(0.7 * urgency + 0.3 * min(1.0, sites / 2), 3)
+    return round(FALLBACK_WEIGHTS[0] * urgency + FALLBACK_WEIGHTS[1] * min(1.0, sites / 2), 3)
 
 
 def _closed_after_repair(conn, dma_id: str, as_of: str) -> dict | None:
