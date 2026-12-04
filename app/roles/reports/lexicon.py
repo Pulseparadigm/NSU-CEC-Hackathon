@@ -22,7 +22,7 @@ from .normalize import fold, has_bangla, tokens
 
 LEXICON_STATUS = "Bangla reviewed by Member B; English/Banglish additions and proximity rules pending teammate check"
 
-MAX_DISTANCE = 3   # a state word must be within this many words of its subject word
+MAX_DISTANCE = 5   # a state word must be within this many words of its subject word
 
 WATER = ["water", "pani", "jol", "supply", "পানি", "জল", "জলের"]
 PRESSURE = ["pressure", "chap", "cap", "চাপ"]
@@ -33,11 +33,11 @@ NEG_PHRASES = ["ashe na", "ase na", "aschhe na", "asche na", "pacchi na", "pachi
                "আসে না", "আসছে না", "পাচ্ছি না", "পাই না", "আসেনা", "পাইনা"]
 STANDALONE_NO_WATER = ["dry"]
 SUPPLY_CONTEXT = ["wasa", "line", "tap", "pipe", "supply", "connection", "ওয়াসা", "কল", "লাইন"]
-LOW_STATES = ["low", "kom", "kam", "কম", "weak", "less", "slow"]
+LOW_STATES = ["low", "kom", "kam", "কম", "weak", "less", "slow", "slowly", "আস্তে", "aste", "ধীরে", "dhire"]
 STANDALONE_LOW = ["trickle"]
-VAGUE_WORDS = ["help", "problem", "issue", "please", "pls", "urgent", "সমস্যা", "somossha", "shomossha", "সাহায্য"]
+VAGUE_WORDS = ["help", "problem", "issue", "please", "pls", "urgent", "সমস্যা", "somossha", "shomossha", "সাহায্য", "ঝামেলা", "jhamela", "jhamila"]
 WATERLOGGING = ["waterlogging", "waterlogged", "flood", "flooded", "জলাবদ্ধতা", "জলাবদ্ধ", "jolabaddho",
-                "jolaboddho"]
+                "jolaboddho", "ড্রেন", "drain", "উপচে", "overflow", "overflowing"]
 WATERLOG_PHRASES = ["পানি জমে", "পানি জমেছে", "pani jome", "pani jomeche"]
 
 # How much one distinct message counts as supply evidence (only 'vague' is lower, as agreed).
