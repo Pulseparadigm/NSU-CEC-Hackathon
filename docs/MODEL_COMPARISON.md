@@ -1,0 +1,39 @@
+# Model comparison for Role 3 (citizen reports) - for Member B to decide
+
+Status: **no model is downloaded, installed or used.** This page only compares candidates so a human can choose.
+Facts marked *(verified)* were read from the model's Hugging Face page / API on 2026-12-04. Anything marked
+*(not verified)* is from memory and must be checked before relying on it.
+
+## What a model would do here
+A small embedding model would be a **second opinion** next to the keyword rules: compare each report with example
+phrases per complaint type (no water, low pressure, vague, waterlogging) and vote. Rules stay as the fallback; if
+rules and model disagree the report is flagged for review. The problem statement allows "small text models" on CPU
+and requires a fallback if a model is unavailable.
+
+## Candidates (all facts verified unless marked)
+| Model | Licence | Bengali listed? | Weight file | Type | Notes |
+|---|---|---|---|---|---|
+| `intfloat/multilingual-e5-small` | MIT | **yes** (language tags) | 470,641,600 bytes (~0.47 GB) | sentence embedding | 384 dims, 12 layers, max 512 tokens; inputs need the prefix `query: `; card warns low-resource languages "may see performance degradation" |
+| `intfloat/multilingual-e5-base` | MIT | **yes** | 1,112,201,288 bytes (~1.1 GB) | sentence embedding | bigger sibling of the above; embedding size *(not verified)* |
+| `sentence-transformers/LaBSE` | Apache-2.0 | **yes** | 1,883,734,344 bytes (~1.9 GB) | sentence embedding | 470.9 M parameters; largest option |
+| `google/muril-base-cased` | Apache-2.0 | **yes** (17 Indian languages incl. Bengali) | 953,477,430 bytes (~0.95 GB) | **masked language model**, not an embedding model | card says it was "trained on transliterated data as well" (relevant to Banglish) but recommends fine-tuning; raw embeddings are untested for our task |
+| `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | Apache-2.0 | **no** (not in its 50-language list) | 470,641,600 bytes (~0.47 GB) | sentence embedding | 117.7 M parameters; **not recommended** because Bengali is missing |
+
+## Not verified (must be measured, not assumed)
+- How well **any** of them handles **Banglish** (Bangla in English letters). This is the biggest unknown.
+- Speed per report on this CPU, and memory use.
+- How much the Docker image grows (the model files above plus PyTorch).
+- Whether the hackathon organisers allow pretrained downloaded models beyond what the PDF says (the PDF does not forbid them).
+
+## How to compare fairly (proposal)
+1. Score on `data/eval/complaint_eval.csv` using `scripts/eval_complaints.py`: rules only, each model, and rules + model.
+2. Report accuracy overall **and per language** (bn / en / banglish), plus seconds per report and size on disk.
+3. Keep a **blind set**: a teammate writes about 30 new short reports without looking at the keyword list, and the
+   comparison is repeated on those. (The current set was written by Claude together with the rules, so it flatters them.)
+4. Choose the model only if it beats the rules on the blind set, especially on Banglish; otherwise keep rules only and
+   say so honestly in the documentation.
+
+## Current baseline (rules only, no model)
+63 labelled texts: **94%** correct (kind and subtype); bn 89%, en 97%, banglish 93%. The 4 misses are texts built to
+need meaning, not words (E19, E24, E27, E34). **Caveat:** the rules and this test set were written by the same author,
+so 94% is optimistic; expect lower on a blind set.

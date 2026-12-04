@@ -66,6 +66,31 @@ def test_classification(text, subtype, kind):
     assert (c.subtype, c.kind) == (subtype, kind), text
 
 
+@pytest.mark.parametrize("text", [
+    "dry season is coming", "cut the cable please", "gone to the market", "no problem, thanks",
+    "slow internet today", "weak mobile signal", "less traffic now", "বিদ্যুৎ নেই", "gas nai",
+    "no electricity since evening", "internet kom speed", "রক্ত জমে গেছে", "water is dirty and smells",
+])
+def test_lexicon_false_positives_stay_unclear(text):
+    assert classify(text).kind == "unclear", text
+
+
+@pytest.mark.parametrize("text,subtype", [
+    ("water cut since morning", "no_water"), ("tap dry", "no_water"), ("no supply in road 5", "no_water"),
+    ("supply cut again", "no_water"), ("pani ashena", "no_water"), ("পাইনা পানি", "no_water"),
+    ("weak pressure here", "low_pressure"), ("slow water supply", "low_pressure"),
+    ("জলের চাপ কম", "low_pressure"), ("pani kam", "low_pressure"),
+    ("পানি জমে আছে রাস্তায়", "waterlogging"), ("pani jome ache", "waterlogging"), ("jolabaddho", "waterlogging"),
+])
+def test_lexicon_new_forms(text, subtype):
+    assert classify(text).subtype == subtype, text
+
+
+def test_jol_matches_alone_but_not_inside_waterlogging():
+    assert classify("জল নেই").subtype == "no_water"
+    assert classify("জলাবদ্ধতা").subtype == "waterlogging"
+
+
 def test_vague_counts_less_than_other_supply():
     assert classify("help dhanmondi water").weight < classify("no water").weight
     assert classify("waterlogging").weight == 0
@@ -91,6 +116,20 @@ def test_scenario_b_is_not_over_certain(conn_b):
     assert o["confidence"] < 0.9
     assert any("not proof" in e["text"] for e in o["evidence"])
     assert "report_location" in codes(o)        # 6 of 9 supply reports have no coordinates
+
+
+def test_viral_flood_lowers_confidence(conn_b):
+    o = out(conn_b, DHN)
+    assert o["details"]["components"]["viral_flood"] is True
+    assert o["confidence"] == 0.67             # 0.77 before the viral-flood cut of 0.1
+
+
+def test_burst_through_independent_channels_is_not_cut(conn):
+    for i, ch in enumerate(["app", "call_center", "app", "ward_booth", "call_center"]):
+        add(conn, f"V-{i}", f"2025-12-01T17:{i * 4:02d}:00Z", f"no water message number {i}x", channel=ch, hint=DHN)
+    o = out(conn, DHN)
+    assert o["details"]["burst"]["burst"] is True
+    assert o["details"]["components"]["viral_flood"] is False
 
 
 def test_scenario_b_wording_similarity_never_merges_different_messages(conn_b):

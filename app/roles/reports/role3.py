@@ -164,6 +164,9 @@ def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, C
         conf -= 0.1
     if freshness == "stale":
         conf -= 0.15
+    viral_flood = bst["burst"] and social >= 0.7      # a viral flood is weaker evidence than its size suggests
+    if viral_flood:
+        conf -= 0.1
     conf = round(max(0.2, min(0.9, conf)), 2)
 
     first, last = min(parse_ts(r.ts) for r in rs), newest
@@ -224,7 +227,7 @@ def assess_dma(dma_id: str, reports: list[CleanedReport], all_by_id: dict[str, C
                         "review_reports": review, "newest_report_age_hours": round(age_h, 2),
                         "components": {"volume": round(volume, 3), "echo_factor": round(1 - 0.5 * echo, 3),
                                        "corroboration": round(corroboration, 3), "viral_factor": round(viral, 3),
-                                       "supply_weight": round(W, 2)},
+                                       "supply_weight": round(W, 2), "viral_flood": viral_flood},
                         "params": vars(p), "lexicon_status": LEXICON_STATUS}}
 
 
