@@ -110,3 +110,25 @@ def test_roles_never_read_ground_truth():
         src = (Path(__file__).resolve().parents[1] / "app" / "roles" / f).read_text(encoding="utf-8")
         assert "validation_labels" not in src.replace("Never reads `validation_labels`", "")
         assert "ground_truth" not in src
+
+
+def test_role2_survives_a_pressure_event_without_a_pressure_value():
+    """Found by Member B's edge tests: a NULL pressure_kpa (only possible if validation is bypassed) crashed Role 2."""
+    conn = connect(":memory:")
+    rebuild(conn)
+    conn.execute("INSERT INTO pressure_events (event_id, dma_id, ts_start, ts_end, severity, pressure_kpa, sensor_id, feed_status)"
+                 " VALUES ('P-NULL', 'DMA-UTT-011', '2025-12-01T10:00:00Z', NULL, 'high', NULL, NULL, 'live')")
+    o = hydraulic.assess_dma(conn, "DMA-UTT-011", "2025-12-02T00:00:00Z")
+    assert any("pressure value missing" in e["text"] for e in o["evidence"])
+    assert 0 <= o["score"] <= 1
+
+
+def test_role1_ignores_rows_after_the_clock_it_is_given():
+    """Role 1 must decide on data up to as_of only (callers must pass as_of; see B's fusion policy)."""
+    conn = connect(":memory:")
+    rebuild(conn)
+    before = temporal.assess_dma(conn, "DMA-UTT-011", "2025-12-01T12:00:00Z")
+    conn.execute("INSERT INTO dma_metrics (dma_id, ts, metered_consumption_kl, night_flow_kl_h, inflow_kl, data_quality_flags, source)"
+                 " VALUES ('DMA-UTT-011', '2025-12-20T00:00:00Z', 9999, 999, 9999, 'ok', 'edge')")
+    after = temporal.assess_dma(conn, "DMA-UTT-011", "2025-12-01T12:00:00Z")
+    assert (after["pattern"], after["score"]) == (before["pattern"], before["score"])

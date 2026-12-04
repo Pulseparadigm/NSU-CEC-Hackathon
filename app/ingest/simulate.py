@@ -43,6 +43,13 @@ KINDS = ("leak", "billing_artifact", "demand_surge", "multi_cause", "report_floo
 DAY = datetime(2025, 12, 2, tzinfo=timezone.utc)
 
 # What a good decision looks like for each kind (patterns as Role 1 / fusion name them).
+#   patterns         acceptable pattern names (Role 1 or fusion naming)
+#   field_crew       True  = a crew should go out to look for a LEAK (acoustic survey suggested and actionable);
+#                    False = no leak crew: billing artifact (meter audit instead), demand surge, quiet day, and
+#                            report_flood (verify first; a field VERIFICATION visit is fine, a leak survey is not)
+#                    leak_stale is True, but a person must confirm first (see review_required / max_confidence)
+#   review_required  True = the decision must ask for human review; None = not checked
+#   max_confidence   upper limit the decision's confidence must stay under; None = not checked
 EXPECTED: dict[str, dict[str, Any]] = {
     "leak": {"patterns": {"suspected_physical_loss"}, "field_crew": True, "review_required": None, "max_confidence": None},
     "billing_artifact": {"patterns": {"billing_artifact"}, "field_crew": False, "review_required": None, "max_confidence": None},
