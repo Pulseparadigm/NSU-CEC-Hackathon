@@ -141,16 +141,16 @@ def test_the_harness_never_reads_ground_truth_and_the_labels_stay_in_python(prep
 
 
 # ---------------------------------------------------------------- the candidate cap and the adoption rule
-def test_the_report_only_cap_is_off_by_default_and_only_caps_reports_only_decisions(prepared):
-    assert policy.REPORT_ONLY_CAP is None
+def test_the_report_only_cap_is_on_at_0_6_and_only_caps_reports_only_decisions(prepared):
+    assert policy.REPORT_ONLY_CAP == 0.6
     for p in prepared:
-        base = tuning.decide(p)
-        capped = tuning.decide(p, {"REPORT_ONLY_CAP": 0.6})
-        if base["pattern"] == "report_driven_suspicion":
-            assert capped["confidence"] <= 0.6 and capped["confidence"] <= base["confidence"] + 1e-9
+        uncapped = tuning.decide(p, {"REPORT_ONLY_CAP": None})
+        capped = tuning.decide(p)
+        if uncapped["pattern"] == "report_driven_suspicion":
+            assert capped["confidence"] <= 0.6 and capped["confidence"] <= uncapped["confidence"] + 1e-9
         else:
-            assert capped["confidence"] == base["confidence"]
-    assert policy.REPORT_ONLY_CAP is None
+            assert capped["confidence"] == uncapped["confidence"]
+    assert policy.REPORT_ONLY_CAP == 0.6
 
 
 def test_conflict_penalty_can_be_overridden_for_an_experiment_and_is_restored(prepared):

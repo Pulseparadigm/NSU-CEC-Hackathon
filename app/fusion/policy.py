@@ -33,7 +33,7 @@ REVIEW_BELOW = 0.5
 REPORT_SPIKE_SCORE = 0.3                  # Role 3 score from which reports count as a 'spike' for the conflict rule
 DEMAND_ONLY_CAP = 0.6                     # 'medium' confidence for a demand surge without a loss
 LOSS_AND_DEMAND_CAP = 0.8                 # 'medium-high' for a leak mixed with a demand surge
-REPORT_ONLY_CAP = None                     # CANDIDATE policy, OFF by default: maximum confidence for reports-only decisions (e.g. 0.6)
+REPORT_ONLY_CAP = 0.6                      # confirmed by user: citizen reports alone (no support from Roles 1-2) never exceed this confidence
 FALLBACK_WEIGHTS = (0.7, 0.3)                # (SLA urgency, critical-site share) of the fallback ranker
 ACTION_MIN_PRIORITY = 0.1                 # below this an item stays on the watch list
 
@@ -301,6 +301,9 @@ def decide_dma(conn: sqlite3.Connection, dma: dict, roles: dict[str, dict | None
         caveats.append("Platform ingest is in degraded mode.")
 
     if out_pattern == "report_driven_suspicion" and REPORT_ONLY_CAP is not None:
+        if conf > REPORT_ONLY_CAP:
+            caveats.append(f"Confidence capped at {REPORT_ONLY_CAP}: only citizen reports support this, "
+                           "and the meters and sensors show nothing unusual. Verify in the field first.")
         conf = min(conf, REPORT_ONLY_CAP)
     conf = round(_clamp(conf, 0.1, 0.95), 2)
     if conf < REVIEW_BELOW:
