@@ -12,7 +12,9 @@ Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "P
 - [x] Repo on GitHub (`main`), git remote set. Only the initial commit is pushed; later files (context/, docs/, requirements.txt, data files) are **uncommitted** unless the log says otherwise.
 - [x] venv + dependencies installed (fastapi, uvicorn, pandas, numpy, scikit-learn, scipy, statsmodels, jsonschema, prometheus-client, httpx, pytest, locust, shapely, pypdf, reportlab, kaggle).
 - [x] Problem statement + Data_Pack read and summarised (`context/`, `docs/NeuraHack_2026_Summary.pdf`).
-- [ ] NO application code written yet. Start at "0:00-0:45" in `03_PLAN_AND_DECISIONS.md`.
+- [x] Member A (Rifa, branch `a/data-signals`) task 1 done: `app/ingest/` (schema validation, reject+log, SQLite store) + `tests/test_ingest.py` (9 passing). Run `python -m app.ingest` to rebuild `data/neurahack.db` from the baseline.
+- Member A's detailed work log: `context/A_DATA_SIGNALS_LOG.md` (keep it updated).
+- [ ] Next for A: history generator (`scripts/generate_history.py`, 28 days/DMA, `source=generated`), then Role 1 temporal. Team contracts (`app/contracts.py`) still not agreed - ingest tables in `app/ingest/db.py` are A's proposal.
 
 ## Requirements added by the user
 - **Run the system in Docker** (primary deploy path, `docker compose up --build`); `python run.py` is the no-Docker fallback.
@@ -35,4 +37,5 @@ Last updated: 2026-12-04 (by Claude, session 1). Newest entries at the top of "P
 - `Data_Pack/` is original input - do not modify. `__MACOSX/` and `Data_Pack.zip` are junk from the download.
 
 ## Progress log
+- 2026-12-04 (macOS, Member A): built `app/ingest` (validate.py coerces CSV strings per schema then jsonschema + unknown-DMA check; loader.py inserts or logs to `ingest_rejects`; db.py tables). `ground_truth_tag` goes to `validation_labels`, never into `dma_metrics`. `observed_at` column ready for scenario C carry-forward rows. Baseline: 8 files load, invalid_ingest 6/6 rejected with one reason each.
 - 2026-12-04: git init + GitHub connect; Kaggle CLI set up; read PDF + Data_Pack; installed deps; wrote context/ and docs summary PDF.

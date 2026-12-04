@@ -67,3 +67,4 @@ data/           generated/derived data (not the original Data_Pack)
 
 ## Decision log
 - (initial) Chose SQLite+FastAPI+static UI for simplicity and offline demo. Reason: 7h, CPU only, no Node.
+- 2026-12-04 (A): ingest stores timestamps as UTC ISO strings, flags pipe-joined; `source` column on every data row (original/generated/scenario_x/api); `ground_truth_tag` split into a `validation_labels` table so roles cannot read it by accident; duplicate (dma_id, ts) metric rows are rejected, not overwritten. Paths via `DATA_DIR` / `DB_PATH` env vars (`app/ingest/paths.py`).
