@@ -3,7 +3,7 @@
 **Bottom line:** Member A's part is finished, tested and **merged into `main`** (PR #3, last code commit de607ee).
 475 tests pass on `main`; CI is green on Ubuntu, macOS, Windows and Docker.
 
-## 1. What you built
+## 1. What Member A built
 | Part | File(s) | What it does |
 |---|---|---|
 | Data loading and validation | `app/ingest/loader.py`, `validate.py` | Checks every row against the official schemas; bad rows are rejected with a reason and kept in the rejects log (all 6 bad rows in `invalid_ingest.csv` caught) |
@@ -36,7 +36,7 @@ in B's 600-case test it is still the only leak-plus-surge miss.
 | `field_crew` and the other expected outcomes defined in `simulate.py` (answered B's question) | 4ee5510 |
 | Role 1 time filter test: data after the clock ignored, data exactly at the clock used | de607ee |
 
-## 4. Reviews you did for the team
+## 4. Reviews Member A did for the team
 - **B's Bangla alerts:** 5 wording fixes; B applied all 5 and marked the text "reviewed by Member A".
 - **Language labels:** all 757 reports checked; only 3 data pack rows are wrong (RPT-1003, 1010, 1020), kept as given.
 - **Bugs found in others' code:** fusion called Role 1 without the time (fixed by B); B and C had different case
@@ -48,8 +48,8 @@ in B's 600-case test it is still the only leak-plus-surge miss.
 | Item | Who |
 |---|---|
 | Merge PR #3 into `main` | done |
-| Close PR #4 (outdated) | you |
-| Rehearse your 3-minute demo on `main` | you |
+| Close PR #4 (outdated) | Member A |
+| Rehearse the 3-minute data demo on `main` | Member A |
 | Update `context/00_STATUS_HANDOFF.md` | done (PR #7) |
 | Optional: improve Role 3 for Bangla script (57 % result) | B |
 
